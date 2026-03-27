@@ -6,6 +6,8 @@ from sqlalchemy import pool
 from alembic import context
 from src.database.session_sqlite import sync_sqlite_engine
 from src.database.session_postgresql import sync_postgresql_engine
+from src.models.base import Base
+from src.models.accounts import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

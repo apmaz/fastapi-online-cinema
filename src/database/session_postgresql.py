@@ -2,7 +2,7 @@ from typing import AsyncGenerator
 
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import sessionmaker
 from src.config.dependencies import get_settings
 
 settings = get_settings()
@@ -22,8 +22,6 @@ AsyncPostgresqlSessionLocal = sessionmaker(  # type: ignore
 
 sync_database_url = POSTGRESQL_DATABASE_URL.replace("postgresql+asyncpg", "postgresql")
 sync_postgresql_engine = create_engine(sync_database_url, echo=False)
-
-Base = declarative_base()
 
 
 async def get_postgresql_db() -> AsyncGenerator[AsyncSession, None]:

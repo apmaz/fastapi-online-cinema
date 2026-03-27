@@ -2,7 +2,7 @@ from typing import AsyncGenerator
 
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import sessionmaker
 from src.config.dependencies import get_settings
 
 settings = get_settings()
@@ -16,8 +16,6 @@ AsyncSQLiteSessionLocal = sessionmaker(  # type: ignore
 
 sync_database_url = SQLITE_DATABASE_URL.replace("sqlite+aiosqlite", "sqlite")
 sync_sqlite_engine = create_engine(sync_database_url, echo=False)
-
-Base = declarative_base()
 
 
 async def get_sqlite_db() -> AsyncGenerator[AsyncSession, None]:
