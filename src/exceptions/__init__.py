@@ -1,0 +1,1 @@
+from src.exceptions.email import BaseEmailError
