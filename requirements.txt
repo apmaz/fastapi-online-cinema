@@ -5,7 +5,9 @@ annotated-doc==0.0.4
 annotated-types==0.7.0
 anyio==4.13.0
 asyncpg==0.31.0
+bcrypt==3.2.2
 black==26.3.1
+cffi==2.0.0
 click==8.3.1
 dnspython==2.8.0
 email-validator==2.3.0
@@ -22,6 +24,7 @@ passlib==1.7.4
 pathspec==1.0.4
 platformdirs==4.9.4
 psycopg2-binary==2.9.11
+pycparser==3.0
 pydantic==2.12.5
 pydantic-settings==2.13.1
 pydantic_core==2.41.5
