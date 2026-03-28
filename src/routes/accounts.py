@@ -1,0 +1,332 @@
+from datetime import timezone
+
+from black import datetime
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from typing import cast
+
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
+from starlette import status
+
+from src.config import get_accounts_email_notificator
+from src.models import (
+    UserModel,
+    UserGroupModel,
+    UserGroupEnum,
+    ActivationTokenModel,
+)
+from src.notifications import EmailSenderInterface
+from src.schemas import (
+    UserRegistrationResponseSchema,
+    UserRegistrationRequestSchema,
+    MessageResponseSchema,
+    ResendActivationLinkResponseSchema,
+)
+
+from src.database import get_sqlite_db as get_db
+from src.config import settings
+
+
+router = APIRouter()
+
+
+@router.post(
+    "/register/",
+    response_model=UserRegistrationResponseSchema,
+    summary="User Registration",
+    description="Register a new user with an email and password.",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        409: {
+            "description": "Conflict - User with this email already exists.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "A user with this email test@example.com already exists."
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred during user creation.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during user creation."}
+                }
+            },
+        },
+    },
+)
+async def register_user(
+    user_data: UserRegistrationRequestSchema,
+    db: AsyncSession = Depends(get_db),
+    email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
+) -> UserRegistrationResponseSchema:
+    """
+    Endpoint for user registration.
+
+    Registers a new user, hashes their password, and assigns them to the default user group.
+    If a user with the same email already exists, an HTTP 409 error is raised.
+    In case of any unexpected issues during the creation process, an HTTP 500 error is returned.
+
+    Args:
+        user_data (UserRegistrationRequestSchema): The registration details including email and password.
+        db (AsyncSession): The asynchronous database session.
+        email_sender (EmailSenderInterface): The asynchronous email sender.
+
+    Returns:
+        UserRegistrationResponseSchema: The newly created user's details.
+
+    Raises:
+        HTTPException:
+            - 409 Conflict if a user with the same email exists.
+            - 500 Internal Server Error if an error occurs during user creation.
+    """
+    stmt = select(UserModel).where(UserModel.email == user_data.email)
+    result = await db.execute(stmt)
+    existing_user = result.scalars().first()
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A user with this email {user_data.email} already exists.",
+        )
+
+    stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
+    result = await db.execute(stmt)
+    user_group = result.scalars().first()
+    if not user_group:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Default user group not found.",
+        )
+
+    try:
+        new_user = UserModel.create(
+            email=str(user_data.email),
+            raw_password=user_data.password,
+            group_id=user_group.id,
+        )
+        db.add(new_user)
+        await db.flush()
+
+        activation_token = ActivationTokenModel(user_id=new_user.id)
+        db.add(activation_token)
+
+        await db.commit()
+        await db.refresh(new_user)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during user creation.",
+        ) from e
+    else:
+        activation_link = (
+            f"http://127.0.0.1:8000"
+            f"{settings.API_VERSION_PREFIX}"
+            f"/accounts/activate/?activation_token={activation_token.token}"
+        )
+        await email_sender.send_activation_email(new_user.email, activation_link)
+
+    return UserRegistrationResponseSchema.model_validate(new_user)
+
+
+@router.post(
+    "/activate/",
+    response_model=MessageResponseSchema,
+    summary="Activate user account",
+    description="Activate a user's account using their activation token.",
+    status_code=status.HTTP_200_OK,
+    responses={
+        400: {
+            "description": "Bad Request - The activation token is invalid or expired, "
+                           "or the user account is already active.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "invalid_token": {
+                            "summary": "Invalid Token",
+                            "value": {
+                                "detail": "Invalid or expired activation token."
+                            }
+                        },
+                        "already_active": {
+                            "summary": "Account Already Active",
+                            "value": {
+                                "detail": "User account is already active."
+                            }
+                        },
+                    }
+                }
+            },
+        },
+    },
+)
+async def activate_account(
+    activation_token: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> MessageResponseSchema:
+    """
+        Endpoint to activate a user's account.
+
+        This endpoint verifies the activation token for a user by checking that the token record exists
+        and that it has not expired. If the token is valid and the user's account is not already active,
+        the user's account is activated and the activation token is deleted. If the token is invalid, expired,
+        or if the account is already active, an HTTP 400 error is raised.
+
+        Args:
+            activation_token: User activation token from the query parameters.
+            db (AsyncSession): The asynchronous database session.
+
+        Returns:
+            MessageResponseSchema: A response message confirming successful activation.
+
+        Raises:
+            HTTPException:
+                - 400 Bad Request if the activation token is invalid or expired.
+                - 400 Bad Request if the user account is already active.
+        """
+    stmt = (
+        select(ActivationTokenModel)
+        .options(joinedload(ActivationTokenModel.user))
+        .join(UserModel)
+        .where(ActivationTokenModel.token == activation_token)
+    )
+    result = await db.execute(stmt)
+    token_record = result.scalars().first()
+
+    now_utc = datetime.now(timezone.utc)
+
+    if (
+        not token_record
+        or cast(datetime, token_record.expires_at).replace(tzinfo=timezone.utc)
+        < now_utc
+    ):
+        if token_record:
+            await db.delete(token_record)
+            await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired activation token.",
+        )
+
+    user = token_record.user
+    if user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This account is already activated.",
+        )
+
+    user.is_active = True
+    await db.delete(token_record)
+    await db.commit()
+
+    return MessageResponseSchema(message="Successfully activated your account.")
+
+
+@router.post(
+    "/activation/resend/",
+    response_model=MessageResponseSchema,
+    summary="Resend an activation link",
+    description="Send a new activation link to the user's email for account activation.",
+    status_code=status.HTTP_200_OK,
+    responses={
+        500: {
+            "description": "Internal server error.",
+            "content": {
+                "application/json": {
+                    "examples": {"Internal server error."}
+                        }
+                    }
+                }
+            }
+)
+async def resend_activation_link(
+    user_email: ResendActivationLinkResponseSchema,
+    db: AsyncSession = Depends(get_db),
+    email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
+):
+    """
+        Endpoint to send an activation link to the user's email for account activation.
+
+        This endpoint checks whether a user account exists and is not yet activated.
+        It verifies the presence and validity of an activation token for the account.
+
+        If a valid activation token already exists, a new token is not created and no new
+        activation link is generated. If the token is missing or invalid, it is removed,
+        a new activation token is created, a new activation link is generated, and sent to
+        the user's email.
+
+        Args:
+            user_email (ResendActivationLinkResponseSchema): User email.
+            db (AsyncSession): The asynchronous database session.
+            email_sender (EmailSenderInterface): The asynchronous email sender.
+
+        Returns:
+            MessageResponseSchema: A response message.
+
+        Raises:
+            HTTPException:
+                - 500 Internal Server Error if an error occurs during activation token creation
+    """
+    stmt = (
+        select(UserModel)
+        .where(UserModel.email == user_email.email)
+        .where(UserModel.is_active == False)
+    )
+    result = await db.execute(stmt)
+    existing_user = result.scalars().first()
+
+    if existing_user is None:
+        return MessageResponseSchema(
+            message="If an account with this email exists, "
+                    "an activation link has been sent to your email."
+        )
+
+    stmt = select(ActivationTokenModel).where(
+        ActivationTokenModel.user_id == existing_user.id
+    )
+    result = await db.execute(stmt)
+    token_record = result.scalars().first()
+
+    now_utc = datetime.now(timezone.utc)
+
+    if token_record:
+        if (
+            cast(datetime, token_record.expires_at).replace(tzinfo=timezone.utc)
+            > now_utc
+        ):
+            return MessageResponseSchema(
+                message="If an account with this email exists, "
+                        "an activation link has been sent to your email."
+            )
+
+        await db.delete(token_record)
+        await db.commit()
+
+    try:
+        activation_token = ActivationTokenModel(user_id=existing_user.id)
+        db.add(activation_token)
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error.",
+        )
+
+    activation_link = (
+        f"http://127.0.0.1:8000"
+        f"{settings.API_VERSION_PREFIX}"
+        f"/accounts/activate/?activation_token={activation_token.token}"
+    )
+
+    print(activation_link)
+    await email_sender.send_activation_email(existing_user.email, activation_link)
+
+    return MessageResponseSchema(
+        message="If an account with this email exists, "
+                "an activation link has been sent to your email."
+    )
