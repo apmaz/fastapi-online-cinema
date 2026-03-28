@@ -1,0 +1,44 @@
+from pydantic import BaseModel, field_validator
+from pydantic import EmailStr
+from src.validators import accounts as account_validator
+
+
+class BaseEmailPassword(BaseModel):
+    email: EmailStr
+    password: str
+
+    model_config = {"from_attributes": True}
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value):
+        return value.lower()
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value):
+        return account_validator.validate_password_strength(value)
+
+
+class UserRegistrationRequestSchema(BaseEmailPassword):
+    pass
+
+
+class UserRegistrationResponseSchema(BaseModel):
+    id: int
+    email: EmailStr
+
+    model_config = {"from_attributes": True}
+
+
+class MessageResponseSchema(BaseModel):
+    message: str
+
+
+class ResendActivationLinkResponseSchema(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value):
+        return value.lower()
