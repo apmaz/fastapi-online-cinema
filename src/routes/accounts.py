@@ -28,7 +28,6 @@ from src.schemas import (
 from src.database import get_sqlite_db as get_db
 from src.config import settings
 
-
 router = APIRouter()
 
 
@@ -142,21 +141,17 @@ async def register_user(
     responses={
         400: {
             "description": "Bad Request - The activation token is invalid or expired, "
-                           "or the user account is already active.",
+            "or the user account is already active.",
             "content": {
                 "application/json": {
                     "examples": {
                         "invalid_token": {
                             "summary": "Invalid Token",
-                            "value": {
-                                "detail": "Invalid or expired activation token."
-                            }
+                            "value": {"detail": "Invalid or expired activation token."},
                         },
                         "already_active": {
                             "summary": "Account Already Active",
-                            "value": {
-                                "detail": "User account is already active."
-                            }
+                            "value": {"detail": "User account is already active."},
                         },
                     }
                 }
@@ -169,25 +164,25 @@ async def activate_account(
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponseSchema:
     """
-        Endpoint to activate a user's account.
+    Endpoint to activate a user's account.
 
-        This endpoint verifies the activation token for a user by checking that the token record exists
-        and that it has not expired. If the token is valid and the user's account is not already active,
-        the user's account is activated and the activation token is deleted. If the token is invalid, expired,
-        or if the account is already active, an HTTP 400 error is raised.
+    This endpoint verifies the activation token for a user by checking that the token record exists
+    and that it has not expired. If the token is valid and the user's account is not already active,
+    the user's account is activated and the activation token is deleted. If the token is invalid, expired,
+    or if the account is already active, an HTTP 400 error is raised.
 
-        Args:
-            activation_token: User activation token from the query parameters.
-            db (AsyncSession): The asynchronous database session.
+    Args:
+        activation_token: User activation token from the query parameters.
+        db (AsyncSession): The asynchronous database session.
 
-        Returns:
-            MessageResponseSchema: A response message confirming successful activation.
+    Returns:
+        MessageResponseSchema: A response message confirming successful activation.
 
-        Raises:
-            HTTPException:
-                - 400 Bad Request if the activation token is invalid or expired.
-                - 400 Bad Request if the user account is already active.
-        """
+    Raises:
+        HTTPException:
+            - 400 Bad Request if the activation token is invalid or expired.
+            - 400 Bad Request if the user account is already active.
+    """
     stmt = (
         select(ActivationTokenModel)
         .options(joinedload(ActivationTokenModel.user))
@@ -235,13 +230,9 @@ async def activate_account(
     responses={
         500: {
             "description": "Internal server error.",
-            "content": {
-                "application/json": {
-                    "examples": {"Internal server error."}
-                        }
-                    }
-                }
-            }
+            "content": {"application/json": {"examples": {"Internal server error."}}},
+        }
+    },
 )
 async def resend_activation_link(
     user_email: ResendActivationLinkResponseSchema,
@@ -249,27 +240,27 @@ async def resend_activation_link(
     email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
 ):
     """
-        Endpoint to send an activation link to the user's email for account activation.
+    Endpoint to send an activation link to the user's email for account activation.
 
-        This endpoint checks whether a user account exists and is not yet activated.
-        It verifies the presence and validity of an activation token for the account.
+    This endpoint checks whether a user account exists and is not yet activated.
+    It verifies the presence and validity of an activation token for the account.
 
-        If a valid activation token already exists, a new token is not created and no new
-        activation link is generated. If the token is missing or invalid, it is removed,
-        a new activation token is created, a new activation link is generated, and sent to
-        the user's email.
+    If a valid activation token already exists, a new token is not created and no new
+    activation link is generated. If the token is missing or invalid, it is removed,
+    a new activation token is created, a new activation link is generated, and sent to
+    the user's email.
 
-        Args:
-            user_email (ResendActivationLinkResponseSchema): User email.
-            db (AsyncSession): The asynchronous database session.
-            email_sender (EmailSenderInterface): The asynchronous email sender.
+    Args:
+        user_email (ResendActivationLinkResponseSchema): User email.
+        db (AsyncSession): The asynchronous database session.
+        email_sender (EmailSenderInterface): The asynchronous email sender.
 
-        Returns:
-            MessageResponseSchema: A response message.
+    Returns:
+        MessageResponseSchema: A response message.
 
-        Raises:
-            HTTPException:
-                - 500 Internal Server Error if an error occurs during activation token creation
+    Raises:
+        HTTPException:
+            - 500 Internal Server Error if an error occurs during activation token creation
     """
     stmt = (
         select(UserModel)
@@ -282,7 +273,7 @@ async def resend_activation_link(
     if existing_user is None:
         return MessageResponseSchema(
             message="If an account with this email exists, "
-                    "an activation link has been sent to your email."
+            "an activation link has been sent to your email."
         )
 
     stmt = select(ActivationTokenModel).where(
@@ -300,7 +291,7 @@ async def resend_activation_link(
         ):
             return MessageResponseSchema(
                 message="If an account with this email exists, "
-                        "an activation link has been sent to your email."
+                "an activation link has been sent to your email."
             )
 
         await db.delete(token_record)
@@ -323,10 +314,9 @@ async def resend_activation_link(
         f"/accounts/activate/?activation_token={activation_token.token}"
     )
 
-    print(activation_link)
     await email_sender.send_activation_email(existing_user.email, activation_link)
 
     return MessageResponseSchema(
         message="If an account with this email exists, "
-                "an activation link has been sent to your email."
+        "an activation link has been sent to your email."
     )

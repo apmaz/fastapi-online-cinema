@@ -8,7 +8,8 @@ app = FastAPI(
     description="This is a project for managing movies in an online cinema",
 )
 
-
 app.include_router(
-    accounts_router, prefix=f"{settings.API_VERSION_PREFIX}/accounts", tags=["accounts"]
+    accounts_router,
+    prefix=f"{settings.API_VERSION_PREFIX}/accounts",
+    tags=["accounts"],
 )
