@@ -3,4 +3,6 @@ from src.schemas.accounts import (
     UserRegistrationResponseSchema,
     MessageResponseSchema,
     ResendActivationLinkResponseSchema,
+    UserLoginRequestSchema,
+    UserLoginResponseSchema,
 )

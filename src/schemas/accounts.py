@@ -42,3 +42,13 @@ class ResendActivationLinkResponseSchema(BaseModel):
     @classmethod
     def validate_email(cls, value):
         return value.lower()
+
+
+class UserLoginRequestSchema(BaseEmailPasswordSchema):
+    pass
+
+
+class UserLoginResponseSchema(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
