@@ -16,6 +16,11 @@ AsyncSQLiteSessionLocal = sessionmaker(  # type: ignore
 
 sync_database_url = SQLITE_DATABASE_URL.replace("sqlite+aiosqlite", "sqlite")
 sync_sqlite_engine = create_engine(sync_database_url, echo=False)
+SyncSQLiteSessionLocal = sessionmaker(
+    bind=sync_sqlite_engine,
+    autocommit=False,
+    autoflush=False,
+)
 
 
 async def get_sqlite_db() -> AsyncGenerator[AsyncSession, None]:
