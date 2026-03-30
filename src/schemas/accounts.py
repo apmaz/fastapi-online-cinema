@@ -3,7 +3,7 @@ from pydantic import EmailStr
 from src.validators import accounts as account_validator
 
 
-class BaseEmailPassword(BaseModel):
+class BaseEmailPasswordSchema(BaseModel):
     email: EmailStr
     password: str
 
@@ -20,7 +20,7 @@ class BaseEmailPassword(BaseModel):
         return account_validator.validate_password_strength(value)
 
 
-class UserRegistrationRequestSchema(BaseEmailPassword):
+class UserRegistrationRequestSchema(BaseEmailPasswordSchema):
     pass
 
 
