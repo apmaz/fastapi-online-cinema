@@ -1,7 +1,9 @@
 from fastapi import FastAPI
 
 from src.routes import accounts_router
-from src.config import settings
+from src.config.dependencies import get_settings
+
+settings = get_settings()
 
 app = FastAPI(
     title="FastAPI online cinema",
