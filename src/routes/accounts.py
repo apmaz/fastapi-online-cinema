@@ -30,6 +30,8 @@ from src.schemas import (
     UserLoginRequestSchema,
     UserLoginResponseSchema,
     UserLogoutRequestSchema,
+    TokenRefreshResponseSchema,
+    TokenRefreshRequestSchema,
 )
 
 from src.database import get_sqlite_db as get_db
@@ -530,3 +532,95 @@ async def logout(
         )
 
     return MessageResponseSchema(message="User logged out.")
+
+
+@router.post(
+    "/refresh/",
+    response_model=TokenRefreshResponseSchema,
+    summary="Refresh Access Token",
+    description="Refresh the access token using a valid refresh token.",
+    status_code=status.HTTP_200_OK,
+    responses={
+        400: {
+            "description": "Bad Request - The provided refresh token is invalid or expired.",
+            "content": {
+                "application/json": {"example": {"detail": "Token has expired."}}
+            },
+        },
+        401: {
+            "description": "Unauthorized - Refresh token not found or User not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "refresh token not found": {
+                            "summary": "Refresh token not found.",
+                            "value": {"detail": "Refresh token not found"},
+                        },
+                        "user not found": {
+                            "summary": "User not found.",
+                            "value": {"detail": "User not found"},
+                        },
+                    }
+                },
+            },
+        },
+        404: {
+            "description": "Not Found - The user associated with the token does not exist.",
+            "content": {"application/json": {"example": {"detail": "User not found."}}},
+        },
+    },
+)
+async def refresh_access_token(
+    token_data: TokenRefreshRequestSchema,
+    db: AsyncSession = Depends(get_db),
+    jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
+) -> TokenRefreshResponseSchema:
+    """
+    Endpoint to refresh an access token.
+
+    Validates the provided refresh token, extracts the user ID from it, and issues
+    a new access token. If the token is invalid or expired, an error is returned.
+
+    Args:
+        token_data (TokenRefreshRequestSchema): Contains the refresh token.
+        db (AsyncSession): The asynchronous database session.
+        jwt_manager (JWTAuthManagerInterface): JWT authentication manager.
+
+    Returns:
+        TokenRefreshResponseSchema: A new access token.
+
+    Raises:
+        HTTPException:
+            - 400 Bad Request if the token is invalid or expired.
+            - 401 Unauthorized if the refresh token is not found or if the user associated with the token does not exist.
+    """
+    try:
+        decoded_token = jwt_manager.decode_refresh_token(token_data.refresh_token)
+        user_id = decoded_token.get("user_id")
+    except BaseSecurityError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        )
+
+    stmt = select(RefreshTokenModel).filter_by(token=token_data.refresh_token)
+    result = await db.execute(stmt)
+    refresh_token_record = result.scalars().first()
+    if not refresh_token_record:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token not found.",
+        )
+
+    stmt = select(UserModel).filter_by(id=user_id)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found.",
+        )
+
+    new_access_token = jwt_manager.create_access_token({"user_id": user_id})
+
+    return TokenRefreshResponseSchema(access_token=new_access_token)
