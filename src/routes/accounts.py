@@ -2,7 +2,7 @@ from datetime import timezone
 
 from black import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from typing import cast
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from starlette import status
 
+from src.exceptions import BaseSecurityError
 from src.config import BaseAppSettings
 from src.models import RefreshTokenModel
 from security.interfaces import JWTAuthManagerInterface
@@ -28,6 +29,7 @@ from src.schemas import (
     ResendActivationLinkResponseSchema,
     UserLoginRequestSchema,
     UserLoginResponseSchema,
+    UserLogoutRequestSchema,
 )
 
 from src.database import get_sqlite_db as get_db
@@ -431,3 +433,100 @@ async def login_user(
         access_token=jwt_access_token,
         refresh_token=jwt_refresh_token,
     )
+
+
+@router.post(
+    "/logout/",
+    response_model=MessageResponseSchema,
+    summary="User Logout",
+    description="Logs out the authenticated user from all sessions by removing all refresh tokens.",
+    status_code=status.HTTP_200_OK,
+    responses={
+        401: {
+            "description": "Unauthorized - Token has expired or Invalid token or User does not exist",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token has expired": {
+                            "summary": "Token has expired.",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "Invalid token": {
+                            "summary": "Invalid token.",
+                            "value": {"detail": "Invalid token."},
+                        },
+                        "User does not exist": {
+                            "summary": "User does not exist.",
+                            "value": {"detail": "User does not exist."},
+                        },
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred while processing the request.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "An error occurred while processing the request."
+                    }
+                }
+            },
+        },
+    },
+)
+async def logout(
+    token_data: UserLogoutRequestSchema,
+    db: AsyncSession = Depends(get_db),
+    jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
+) -> MessageResponseSchema:
+    """
+    Endpoint for log out Authenticated user.
+
+    Logs out the authenticated user from all sessions by removing all refresh tokens from database.
+
+    Args:
+        token_data (UserLogoutRequestSchema): user's access token.
+        db (AsyncSession): The asynchronous database session.
+        jwt_manager (JWTAuthManagerInterface): The JWT authentication manager.
+
+    Returns:
+           MessageResponseSchema: A response message.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 500 Internal Server Error - An error occurred while processing the request.
+    """
+    try:
+        decoded_access_token = jwt_manager.decode_access_token(token_data.access_token)
+        user_id = decoded_access_token.get("user_id")
+    except BaseSecurityError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error),
+        )
+
+    stmt = select(UserModel).filter_by(id=user_id)
+    result = await db.execute(stmt)
+    existing_user = result.scalars().first()
+
+    if not existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User does not exist.",
+        )
+
+    try:
+        await db.execute(
+            delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id)
+        )
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error.",
+        )
+
+    return MessageResponseSchema(message="User logged out.")

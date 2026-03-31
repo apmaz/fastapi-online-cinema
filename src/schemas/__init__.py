@@ -5,4 +5,5 @@ from src.schemas.accounts import (
     ResendActivationLinkResponseSchema,
     UserLoginRequestSchema,
     UserLoginResponseSchema,
+    UserLogoutRequestSchema,
 )
