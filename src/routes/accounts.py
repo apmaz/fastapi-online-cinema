@@ -20,6 +20,7 @@ from src.models import (
     UserGroupModel,
     UserGroupEnum,
     ActivationTokenModel,
+    PasswordResetTokenModel,
 )
 from src.notifications import EmailSenderInterface
 from src.schemas import (
@@ -33,6 +34,7 @@ from src.schemas import (
     TokenRefreshResponseSchema,
     TokenRefreshRequestSchema,
     ChangePasswordRequestSchema,
+    PasswordResetRequestSchema,
 )
 
 from src.database import get_sqlite_db as get_db
@@ -749,3 +751,66 @@ async def change_password(
         ) from e
 
     return MessageResponseSchema(message=f"Password changed successfully.")
+
+
+@router.post(
+    "/password-reset/request/",
+    response_model=MessageResponseSchema,
+    summary="Request Password Reset Token",
+    description=(
+        "Allows a user to request a password reset token. If the user exists and is active, "
+        "a new token will be generated and any existing tokens will be invalidated."
+    ),
+    status_code=status.HTTP_200_OK,
+)
+async def request_password_reset_token(
+    data: PasswordResetRequestSchema,
+    db: AsyncSession = Depends(get_db),
+    email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
+) -> MessageResponseSchema:
+    """
+    Endpoint to request a password reset token.
+
+    If the user exists and is active, invalidates any existing password reset tokens and generates a new one.
+    Always responds with a success message to avoid leaking user information.
+
+    Args:
+        data (PasswordResetRequestSchema): The request data containing the user's email.
+        db (AsyncSession): The asynchronous database session.
+        email_sender (EmailSenderInterface): The asynchronous email sender.
+
+    Returns:
+        MessageResponseSchema: A success message indicating that instructions will be sent.
+    """
+    stmt = select(UserModel).filter_by(email=data.email)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+
+    if not user or not user.is_active:
+        return MessageResponseSchema(
+            message="If you are registered, you will receive an email with instructions."
+        )
+
+    await db.execute(
+        delete(PasswordResetTokenModel).where(
+            PasswordResetTokenModel.user_id == user.id
+        )
+    )
+
+    reset_token = PasswordResetTokenModel(user_id=cast(int, user.id))
+    db.add(reset_token)
+    await db.commit()
+
+    password_reset_complete_link = (
+        f"http://127.0.0.1:8000"
+        f"{settings.API_VERSION_PREFIX}"
+        f"/accounts/password-reset-complete/"
+    )
+
+    await email_sender.send_password_reset_email(
+        str(data.email), password_reset_complete_link
+    )
+
+    return MessageResponseSchema(
+        message="If you are registered, you will receive an email with instructions."
+    )

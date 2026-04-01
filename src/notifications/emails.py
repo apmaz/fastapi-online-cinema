@@ -20,6 +20,7 @@ class EmailSender(EmailSenderInterface):
         use_tls: bool,
         template_dir: str,
         activation_email_template_name: str,
+        password_email_template_name: str,
     ):
         self._hostname = hostname
         self._port = port
@@ -27,7 +28,7 @@ class EmailSender(EmailSenderInterface):
         self._password = password
         self._use_tls = use_tls
         self._activation_email_template_name = activation_email_template_name
-
+        self._password_email_template_name = password_email_template_name
         self._env = Environment(loader=FileSystemLoader(template_dir))
 
     async def _send_email(
@@ -75,4 +76,17 @@ class EmailSender(EmailSenderInterface):
         template = self._env.get_template(self._activation_email_template_name)
         html_content = template.render(email=email, activation_link=activation_link)
         subject = "Account Activation"
+        await self._send_email(email, subject, html_content)
+
+    async def send_password_reset_email(self, email: str, reset_link: str) -> None:
+        """
+        Send a password reset request email asynchronously.
+
+        Args:
+            email (str): The recipient's email address.
+            reset_link (str): The reset link to be included in the email.
+        """
+        template = self._env.get_template(self._password_email_template_name)
+        html_content = template.render(email=email, reset_link=reset_link)
+        subject = "Password Reset Request"
         await self._send_email(email, subject, html_content)
