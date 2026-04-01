@@ -10,4 +10,5 @@ from src.schemas.accounts import (
     TokenRefreshRequestSchema,
     ChangePasswordRequestSchema,
     PasswordResetRequestSchema,
+    PasswordResetCompleteRequestSchema,
 )
