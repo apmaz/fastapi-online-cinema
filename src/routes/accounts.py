@@ -178,6 +178,7 @@ async def register_user(
 async def activate_account(
     activation_token: str = Query(...),
     db: AsyncSession = Depends(get_db),
+    email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
 ) -> MessageResponseSchema:
     """
     Endpoint to activate a user's account.
@@ -190,6 +191,7 @@ async def activate_account(
     Args:
         activation_token: User activation token from the query parameters.
         db (AsyncSession): The asynchronous database session.
+        email_sender (EmailSenderInterface): The asynchronous email sender.
 
     Returns:
         MessageResponseSchema: A response message confirming successful activation.
@@ -233,6 +235,10 @@ async def activate_account(
     user.is_active = True
     await db.delete(token_record)
     await db.commit()
+
+    login_link = f"http://127.0.0.1:8000{settings.API_VERSION_PREFIX}/accounts/login/"
+
+    await email_sender.send_activation_complete_email(str(user.email), login_link)
 
     return MessageResponseSchema(message="Successfully activated your account.")
 
