@@ -32,6 +32,7 @@ from src.schemas import (
     UserLogoutRequestSchema,
     TokenRefreshResponseSchema,
     TokenRefreshRequestSchema,
+    ChangePasswordRequestSchema,
 )
 
 from src.database import get_sqlite_db as get_db
@@ -624,3 +625,127 @@ async def refresh_access_token(
     new_access_token = jwt_manager.create_access_token({"user_id": user_id})
 
     return TokenRefreshResponseSchema(access_token=new_access_token)
+
+
+@router.patch(
+    "/change-password/",
+    response_model=MessageResponseSchema,
+    summary="Change user password",
+    description="Change password for the authenticated user.",
+    status_code=status.HTTP_200_OK,
+    responses={
+        400: {
+            "description": "New password can't be the same as old password.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "New password can't be the same as old password."
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "Unauthorized - Invalid or expired access token or User not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "invalid access token": {
+                            "summary": "Invalid token.",
+                            "value": {"detail": "Invalid token."},
+                        },
+                        "token has expired": {
+                            "summary": "Token has expired.",
+                            "value": {"detail": "Token has expired."},
+                        },
+                        "user not found": {
+                            "summary": "User not found.",
+                            "value": {"detail": "User not found."},
+                        },
+                        "incorrect old password": {
+                            "summary": "Incorrect old password.",
+                            "value": {"detail": "Incorrect old password."},
+                        },
+                    }
+                },
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred during change password.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during change password."}
+                }
+            },
+        },
+    },
+)
+async def change_password(
+    data: ChangePasswordRequestSchema,
+    db: AsyncSession = Depends(get_db),
+    jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
+):
+    """
+    Change password for the authenticated user.
+
+    Validates the access token and retrieves the user. If the token is valid and the user exists,
+    verifies the old password and ensures the new password is different. All existing refresh tokens
+    for the user are invalidated, and the password is updated.
+
+    Args:
+        data (ChangePasswordRequestSchema): Request data containing the access token,
+        old_password, and new_password.
+        db (AsyncSession): Asynchronous database session.
+        jwt_manager (JWTAuthManagerInterface): JWT authentication manager.
+
+    Returns:
+        MessageResponseSchema: Confirmation message indicating successful password change.
+
+    Raises:
+        HTTPException:
+            - 400 Bad Request: New password is the same as the old password.
+            - 401 Unauthorized: Invalid or expired token, user not found, or incorrect old password.
+            - 500 Internal Server Error: Unexpected error during password update.
+    """
+    try:
+        decoded_token = jwt_manager.decode_access_token(data.access_token)
+        user_id = decoded_token.get("user_id")
+    except BaseSecurityError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error),
+        )
+
+    stmt = select(UserModel).filter_by(id=user_id)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found.",
+        )
+
+    if not user.verify_password(raw_password=data.old_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect old password"
+        )
+    if user.verify_password(raw_password=data.new_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password can't be the same as old password.",
+        )
+
+    try:
+        await db.execute(
+            delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id)
+        )
+        user.password = data.new_password
+        await db.commit()
+        await db.refresh(user)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during change password.",
+        ) from e
+
+    return MessageResponseSchema(message=f"Password changed successfully.")

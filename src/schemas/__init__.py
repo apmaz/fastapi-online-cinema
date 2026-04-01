@@ -8,4 +8,5 @@ from src.schemas.accounts import (
     UserLogoutRequestSchema,
     TokenRefreshResponseSchema,
     TokenRefreshRequestSchema,
+    ChangePasswordRequestSchema,
 )
