@@ -1,6 +1,5 @@
-from datetime import timezone
+from datetime import timezone, datetime
 
-from black import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, delete
 from typing import cast
@@ -13,8 +12,7 @@ from starlette import status
 from src.exceptions import BaseSecurityError
 from src.config import BaseAppSettings
 from src.models import RefreshTokenModel
-from security.interfaces import JWTAuthManagerInterface
-from src.config import get_accounts_email_notificator
+from src.security.interfaces import JWTAuthManagerInterface
 from src.models import (
     UserModel,
     UserGroupModel,
@@ -39,7 +37,11 @@ from src.schemas import (
 )
 
 from src.database import get_sqlite_db as get_db
-from src.config.dependencies import get_settings, get_jwt_auth_manager
+from src.config import (
+    get_settings,
+    get_jwt_auth_manager,
+    get_accounts_email_notificator,
+)
 
 settings = get_settings()
 
