@@ -1,6 +1,7 @@
 from datetime import timezone, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select, delete
 from typing import cast
 
@@ -28,7 +29,6 @@ from src.schemas import (
     ResendActivationLinkResponseSchema,
     UserLoginRequestSchema,
     UserLoginResponseSchema,
-    UserLogoutRequestSchema,
     TokenRefreshResponseSchema,
     TokenRefreshRequestSchema,
     ChangePasswordRequestSchema,
@@ -44,9 +44,8 @@ from src.config import (
 )
 
 settings = get_settings()
-
-
 router = APIRouter()
+oauth2_scheme = HTTPBearer()
 
 
 @router.post(
@@ -490,7 +489,7 @@ async def login_user(
     },
 )
 async def logout(
-    token_data: UserLogoutRequestSchema,
+    auth: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
     jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
 ) -> MessageResponseSchema:
@@ -500,7 +499,8 @@ async def logout(
     Logs out the authenticated user from all sessions by removing all refresh tokens from database.
 
     Args:
-        token_data (UserLogoutRequestSchema): user's access token.
+        auth (HTTPAuthorizationCredentials): Authorization credentials extracted from the Authorization header
+        using the OAuth2 scheme. Contains the Bearer access token.
         db (AsyncSession): The asynchronous database session.
         jwt_manager (JWTAuthManagerInterface): The JWT authentication manager.
 
@@ -512,9 +512,12 @@ async def logout(
             - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 500 Internal Server Error - An error occurred while processing the request.
     """
+
+    token = auth.credentials
+
     try:
-        decoded_access_token = jwt_manager.decode_access_token(token_data.access_token)
-        user_id = decoded_access_token.get("user_id")
+        decoded_token = jwt_manager.decode_access_token(token)
+        user_id = decoded_token.get("user_id")
     except BaseSecurityError as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -692,6 +695,7 @@ async def refresh_access_token(
 )
 async def change_password(
     data: ChangePasswordRequestSchema,
+    auth: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
     jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
 ):
@@ -703,7 +707,9 @@ async def change_password(
     for the user are invalidated, and the password is updated.
 
     Args:
-        data (ChangePasswordRequestSchema): Request data containing the access token,
+        auth (HTTPAuthorizationCredentials): Authorization credentials extracted from the Authorization header
+        using the OAuth2 scheme. Contains the Bearer access token.
+        data (ChangePasswordRequestSchema): Request data containing,
         old_password, and new_password.
         db (AsyncSession): Asynchronous database session.
         jwt_manager (JWTAuthManagerInterface): JWT authentication manager.
@@ -717,8 +723,10 @@ async def change_password(
             - 401 Unauthorized: Invalid or expired token, user not found, or incorrect old password.
             - 500 Internal Server Error: Unexpected error during password update.
     """
+    token = auth.credentials
+
     try:
-        decoded_token = jwt_manager.decode_access_token(data.access_token)
+        decoded_token = jwt_manager.decode_access_token(token)
         user_id = decoded_token.get("user_id")
     except BaseSecurityError as error:
         raise HTTPException(

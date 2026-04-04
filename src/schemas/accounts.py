@@ -54,10 +54,6 @@ class UserLoginResponseSchema(BaseModel):
     token_type: str = "bearer"
 
 
-class UserLogoutRequestSchema(BaseModel):
-    access_token: str
-
-
 class TokenRefreshRequestSchema(BaseModel):
     refresh_token: str
 
@@ -68,7 +64,6 @@ class TokenRefreshResponseSchema(BaseModel):
 
 
 class ChangePasswordRequestSchema(BaseModel):
-    access_token: str
     old_password: str
     new_password: str
 
