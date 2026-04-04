@@ -1,4 +1,5 @@
-from src.config.settings import BaseAppSettings
+from src.config.settings import BaseAppSettings, get_settings
+
 from src.config.dependencies import (
     get_settings,
     get_accounts_email_notificator,
