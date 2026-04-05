@@ -1,8 +1,9 @@
-from src.celery.app import celery
 from datetime import datetime, timezone
 
-from src.models import ActivationTokenModel
 from sqlalchemy.orm import Session
+
+from src.models import ActivationTokenModel
+from src.celery.app import celery
 from src.database.session_sqlite import SyncSQLiteSessionLocal as SessionLocal
 
 
@@ -13,9 +14,11 @@ def delete_expired_activation_token():
     try:
         now_utc = datetime.now(timezone.utc)
 
-        tokens = db.query(ActivationTokenModel)\
-            .filter(ActivationTokenModel.expires_at < now_utc)\
+        tokens = (
+            db.query(ActivationTokenModel)
+            .filter(ActivationTokenModel.expires_at < now_utc)
             .all()
+        )
 
         if tokens:
             count = 0
