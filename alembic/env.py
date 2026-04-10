@@ -8,6 +8,7 @@ from src.database.session_sqlite import sync_sqlite_engine
 from src.database.session_postgresql import sync_postgresql_engine
 from src.models.base import Base
 from src.models.accounts import *
+from src.models.movies import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -49,7 +50,7 @@ def run_migrations_offline() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
-            compare_server_default=True
+            compare_server_default=True,
         )
 
         with context.begin_transaction():
@@ -70,11 +71,12 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
-            compare_server_default=True
+            compare_server_default=True,
         )
 
         with context.begin_transaction():
             context.run_migrations()
+
 
 if context.is_offline_mode():
     run_migrations_offline()
