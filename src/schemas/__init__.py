@@ -11,3 +11,11 @@ from src.schemas.accounts import (
     PasswordResetRequestSchema,
     PasswordResetCompleteRequestSchema,
 )
+from src.schemas.movies import (
+    GenreCreateRequestSchema,
+    GenreCreateResponseSchema,
+    GenreUpdateRequestSchema,
+    GenreUpdateResponseSchema,
+    GenreListResponseSchema,
+    GenreDetailSchema,
+)
