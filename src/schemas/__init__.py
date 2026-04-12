@@ -18,4 +18,10 @@ from src.schemas.movies import (
     GenreUpdateResponseSchema,
     GenreListResponseSchema,
     GenreDetailSchema,
+    StarCreateRequestSchema,
+    StarCreateResponseSchema,
+    StarUpdateRequestSchema,
+    StarUpdateResponseSchema,
+    StarListResponseSchema,
+    StarDetailSchema,
 )

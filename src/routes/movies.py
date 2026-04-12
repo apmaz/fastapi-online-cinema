@@ -4,7 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
-from src.models.movies import GenreModel
+from src.models.movies import GenreModel, StarModel
 
 from src.database.session_sqlite import get_sqlite_db as get_db
 from src.schemas import (
@@ -14,6 +14,12 @@ from src.schemas import (
     GenreUpdateResponseSchema,
     GenreListResponseSchema,
     GenreDetailSchema,
+    StarCreateRequestSchema,
+    StarCreateResponseSchema,
+    StarUpdateRequestSchema,
+    StarUpdateResponseSchema,
+    StarListResponseSchema,
+    StarDetailSchema,
 )
 
 router = APIRouter()
@@ -296,4 +302,284 @@ async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)):
         )
 
     await db.delete(db_genre)
+    await db.commit()
+
+
+@router.post(
+    "/stars/",
+    response_model=StarCreateResponseSchema,
+    summary="Creates a new star.",
+    description="Creates a new star in the database.",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        409: {
+            "description": "Conflict - Star with this name already exists.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Star with name Alex Pit already exists."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred during star creation.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during star creation."}
+                }
+            },
+        },
+    },
+)
+async def create_star(
+    star: StarCreateRequestSchema, db: AsyncSession = Depends(get_db)
+):
+    """
+    Endpoint for star creation.
+
+    Creation a new star.
+    If a star with the same name already exists, an HTTP 409 error is returned.
+    In case of any unexpected issues during the creation process, an HTTP 500 error is returned.
+
+    Args:
+        star (StarCreateRequestSchema) Contains the star name.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        StarCreateResponseSchema: The newly created star's details.
+
+    Raises:
+        HTTPException:
+            - 409 Conflict if a star with the same name exists.
+            - 500 Internal Server Error if an error occurs during star creation.
+    """
+    stmt = select(StarModel).where(StarModel.name == star.name)
+    result = await db.execute(stmt)
+    db_star = result.scalars().one_or_none()
+    if db_star:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Star with name {star.name} already exists.",
+        )
+
+    try:
+        new_star = StarModel(name=star.name)
+        db.add(new_star)
+        await db.commit()
+        await db.refresh(new_star)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during star creation.",
+        ) from e
+
+    return new_star
+
+
+@router.patch(
+    "/stars/{star_id}/",
+    response_model=StarUpdateResponseSchema,
+    summary="Updates star.",
+    description="Updates an existing star by ID.",
+    responses={
+        404: {
+            "description": "Not Found - Star with the received id not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Star with id 17 not found."}
+                }
+            },
+        },
+        409: {
+            "description": "Conflict - Star with received name already exists.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Star with name Alex Pit already exists."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred during star updating.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during star updating."}
+                }
+            },
+        },
+    },
+)
+async def update_star(
+    star_id: int, star: StarUpdateRequestSchema, db: AsyncSession = Depends(get_db)
+):
+    """
+    Endpoint for star updating.
+
+    Updating an existing star.
+    If a star with the received ID not found, an HTTP 404 error is returned.
+    If the star name already exists, a 409 Conflict error is returned.
+    In case of any unexpected issues during the updating process, an HTTP 500 error is returned.
+
+    Args:
+        star_id (int) Star ID.
+        star (StarUpdateRequestSchema) Contains the star name.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        StarUpdateResponseSchema: The updated star's details.
+
+    Raises:
+        HTTPException:
+            - 404 Not found If a star with the received ID not found.
+            - 409 Conflict Star with this name already exists.
+            - 500 Internal Server Error if an error occurs during star updating.
+    """
+
+    stmt = select(StarModel).where(StarModel.id == star_id)
+    result = await db.execute(stmt)
+    db_star = result.scalars().one_or_none()
+    if not db_star:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Star with id {star_id} not found.",
+        )
+
+    stmt = select(StarModel).where(StarModel.name == star.name)
+    result = await db.execute(stmt)
+    existing_star_name = result.scalars().one_or_none()
+    if existing_star_name and existing_star_name.id != star_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Star with name {star.name} already exists.",
+        )
+
+    try:
+        if star.name is not None:
+            db_star.name = star.name
+
+        await db.commit()
+        await db.refresh(db_star)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during star updating.",
+        ) from e
+
+    return db_star
+
+
+@router.get(
+    "/stars/",
+    response_model=StarListResponseSchema,
+    summary="Get a list of stars.",
+    description="Returns a list of stars.",
+)
+async def get_stars_list(db: AsyncSession = Depends(get_db)):
+    """
+    Endpoint for retrieving a list of stars.
+
+    Returns a list of stars. If no stars exist, an empty list is returned.
+
+    Args:
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        StarListResponseSchema: A list of stars or empty list if no stars exist.
+    """
+    stmt = select(StarModel)
+    result = await db.execute(stmt)
+    db_stars = result.scalars().all()
+
+    return StarListResponseSchema(stars=list(db_stars))
+
+
+@router.get(
+    "/stars/{star_id}",
+    response_model=StarDetailSchema,
+    summary="Get a star.",
+    description="Get a star by ID.",
+    responses={
+        404: {
+            "description": "Not Found - Star with the received id not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Star with id 17 not found."}
+                }
+            },
+        }
+    },
+)
+async def get_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)):
+    """
+    Endpoint for retrieving a star by ID.
+
+    Returns a detail information of star.
+
+    Args:
+        star_id (int) Star ID.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        StarDetailSchema: A detail information of star.
+
+    Raises:
+        HTTPException:
+            - 404 Not found if a star with the received ID not found.
+    """
+    stmt = select(StarModel).where(StarModel.id == star_id)
+    result = await db.execute(stmt)
+    db_star = result.scalars().one_or_none()
+    if not db_star:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Star with id {star_id} not found.",
+        )
+
+    return db_star
+
+
+@router.delete(
+    "/stars/{star_id}/",
+    summary="Delete a star by ID",
+    description=(
+        "Delete a star from the database by ID. "
+        "If the star exists, it will be deleted."
+    ),
+    responses={
+        404: {
+            "description": "Not Found - Star with the received id not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Star with id 17 not found."}
+                }
+            },
+        },
+    },
+    status_code=204,
+)
+async def delete_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)):
+    """
+    Delete a star by ID.
+
+    This function deletes a star by ID.
+    If the star does not exist, a 404 error is raised.
+
+    Args:
+        star_id (int) Star ID.
+        db (AsyncSession): The asynchronous database session.
+
+    Raises:
+        HTTPException:
+            - 404 Not found if a star with the received ID not found.
+    """
+    stmt = select(StarModel).where(StarModel.id == star_id)
+    result = await db.execute(stmt)
+    db_star = result.scalars().one_or_none()
+    if not db_star:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Star with id {star_id} not found.",
+        )
+
+    await db.delete(db_star)
     await db.commit()

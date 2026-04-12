@@ -36,3 +36,39 @@ class GenreListResponseSchema(BaseModel):
 
 class GenreDetailSchema(GenreBaseSchema):
     id: int
+
+
+class StarBaseSchema(BaseModel):
+    name: str
+
+
+class StarCreateRequestSchema(StarBaseSchema):
+    pass
+
+
+class StarCreateResponseSchema(StarBaseSchema):
+    id: int
+
+
+class StarUpdateRequestSchema(BaseModel):
+    name: Optional[str] = None
+
+
+class StarUpdateResponseSchema(StarBaseSchema):
+    id: int
+
+
+class StarItemSchema(StarBaseSchema):
+    id: int
+
+    model_config = {"from_attributes": True}
+
+
+class StarListResponseSchema(BaseModel):
+    stars: list[StarItemSchema]
+
+    model_config = {"from_attributes": True}
+
+
+class StarDetailSchema(StarBaseSchema):
+    id: int
