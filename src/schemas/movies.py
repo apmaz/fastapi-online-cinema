@@ -1,5 +1,7 @@
-from typing import Optional
-from pydantic import BaseModel
+from decimal import Decimal
+from typing import Optional, List
+
+from pydantic import BaseModel, Field, field_validator
 
 
 class GenreBaseSchema(BaseModel):
@@ -92,6 +94,111 @@ class DirectorBaseSchema(BaseModel):
 
 class CertificationBaseSchema(BaseModel):
     name: str
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class MovieBaseSchema(BaseModel):
+    name: str = Field(..., max_length=250)
+    year: int = Field(..., ge=1900)
+    time: int = Field(..., gt=0)
+    imdb: float = Field(..., ge=1, le=10)
+    votes: int = Field(..., gt=0)
+    meta_score: Optional[float] = Field(None, gt=0, le=100)
+    gross: Optional[float] = None
+    description: str = Field(..., max_length=250)
+    price: Decimal = Field(..., ge=0.0)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.capitalize()
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def normalize_description(cls, value: str) -> str:
+        return value.capitalize()
+
+
+class MovieCreateSchema(MovieBaseSchema):
+    certification: str = Field(..., max_length=100)
+    genres: list[str]
+    stars: list[str]
+    directors: list[str]
+
+    @field_validator("certification", mode="before")
+    @classmethod
+    def normalize_certification(cls, value: str) -> str:
+        return value.upper()
+
+    @field_validator("genres", "stars", "directors", mode="before")
+    @classmethod
+    def normalize_list_fields(cls, value: List[str]) -> List[str]:
+        return [item.title() for item in value]
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class MovieUpdateSchema(BaseModel):
+    name: str = Field(None, max_length=250)
+    year: int = Field(None, ge=1900)
+    time: int = Field(None, gt=0)
+    imdb: float = Field(None, ge=1, le=10)
+    votes: int = Field(None, gt=0)
+    meta_score: Optional[float] = Field(None, gt=0, le=100)
+    gross: Optional[float] = None
+    description: str = Field(None, max_length=250)
+    price: Decimal = Field(None, ge=0.0)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.capitalize()
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def normalize_description(cls, value: str) -> str:
+        return value.capitalize()
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class MovieDetailSchema(MovieBaseSchema):
+    id: int
+    certification: CertificationBaseSchema
+    genres: list[GenreBaseSchema]
+    stars: list[StarBaseSchema]
+    directors: list[DirectorBaseSchema]
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class MovieListItemSchema(BaseModel):
+    id: int
+    name: str
+    year: int
+    description: str
+    imdb: float
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class MovieListResponseSchema(BaseModel):
+    movies: List[MovieListItemSchema]
+    prev_page: Optional[str]
+    next_page: Optional[str]
+    total_pages: int
+    total_items: int
 
     model_config = {
         "from_attributes": True,
