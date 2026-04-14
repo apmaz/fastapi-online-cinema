@@ -64,7 +64,7 @@ router = APIRouter()
 )
 async def create_genre(
     genre: GenreCreateRequestSchema, db: AsyncSession = Depends(get_db)
-):
+) -> GenreCreateResponseSchema:
     """
     Endpoint for genre creation.
 
@@ -105,7 +105,7 @@ async def create_genre(
             detail="An error occurred during genre creation.",
         ) from e
 
-    return new_genre
+    return GenreCreateResponseSchema.model_validate(new_genre)
 
 
 @router.patch(
@@ -142,7 +142,7 @@ async def create_genre(
 )
 async def update_genre(
     genre_id: int, genre: GenreUpdateRequestSchema, db: AsyncSession = Depends(get_db)
-):
+) -> GenreUpdateResponseSchema:
     """
     Endpoint for genre updating.
 
@@ -197,7 +197,7 @@ async def update_genre(
             detail="An error occurred during genre updating.",
         ) from e
 
-    return db_genre
+    return GenreUpdateResponseSchema.model_validate(db_genre)
 
 
 @router.get(
@@ -206,7 +206,7 @@ async def update_genre(
     summary="Get a list of genres.",
     description="Returns a list of genres.",
 )
-async def get_genre_list(db: AsyncSession = Depends(get_db)):
+async def get_genre_list(db: AsyncSession = Depends(get_db)) -> GenreListResponseSchema:
     """
     Endpoint for retrieving a list of genres.
 
@@ -241,7 +241,9 @@ async def get_genre_list(db: AsyncSession = Depends(get_db)):
         }
     },
 )
-async def get_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)):
+async def get_genre_by_id(
+    genre_id: int, db: AsyncSession = Depends(get_db)
+) -> GenreDetailSchema:
     """
     Endpoint for retrieving a genre by ID.
 
@@ -267,7 +269,7 @@ async def get_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)):
             detail=f"Genre with id {genre_id} not found.",
         )
 
-    return db_genre
+    return GenreDetailSchema.model_validate(db_genre)
 
 
 @router.delete(
@@ -289,7 +291,7 @@ async def get_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)):
     },
     status_code=204,
 )
-async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)) -> None:
     """
     Delete a genre by ID.
 
@@ -344,7 +346,7 @@ async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)):
 )
 async def create_star(
     star: StarCreateRequestSchema, db: AsyncSession = Depends(get_db)
-):
+) -> StarCreateResponseSchema:
     """
     Endpoint for star creation.
 
@@ -385,7 +387,7 @@ async def create_star(
             detail="An error occurred during star creation.",
         ) from e
 
-    return new_star
+    return StarCreateResponseSchema.model_validate(new_star)
 
 
 @router.patch(
@@ -422,7 +424,7 @@ async def create_star(
 )
 async def update_star(
     star_id: int, star: StarUpdateRequestSchema, db: AsyncSession = Depends(get_db)
-):
+) -> StarUpdateResponseSchema:
     """
     Endpoint for star updating.
 
@@ -477,7 +479,7 @@ async def update_star(
             detail="An error occurred during star updating.",
         ) from e
 
-    return db_star
+    return StarUpdateResponseSchema.model_validate(db_star)
 
 
 @router.get(
@@ -486,7 +488,7 @@ async def update_star(
     summary="Get a list of stars.",
     description="Returns a list of stars.",
 )
-async def get_stars_list(db: AsyncSession = Depends(get_db)):
+async def get_stars_list(db: AsyncSession = Depends(get_db)) -> StarListResponseSchema:
     """
     Endpoint for retrieving a list of stars.
 
@@ -521,7 +523,9 @@ async def get_stars_list(db: AsyncSession = Depends(get_db)):
         }
     },
 )
-async def get_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)):
+async def get_star_by_id(
+    star_id: int, db: AsyncSession = Depends(get_db)
+) -> StarDetailSchema:
     """
     Endpoint for retrieving a star by ID.
 
@@ -547,7 +551,7 @@ async def get_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)):
             detail=f"Star with id {star_id} not found.",
         )
 
-    return db_star
+    return StarDetailSchema.model_validate(db_star)
 
 
 @router.delete(
@@ -569,7 +573,7 @@ async def get_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)):
     },
     status_code=204,
 )
-async def delete_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)) -> None:
     """
     Delete a star by ID.
 
