@@ -1,10 +1,20 @@
+from decimal import Decimal
 from typing import List
 from uuid import uuid4
 
 from sqlalchemy.dialects.mysql import VARCHAR
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Integer, UUID, Float, Text, DECIMAL, ForeignKey, Table, Column
+from sqlalchemy import (
+    Integer,
+    UUID,
+    Float,
+    Text,
+    ForeignKey,
+    Table,
+    Column,
+    Numeric,
+)
 
 from src.models.base import Base
 
@@ -123,10 +133,10 @@ class MovieModel(Base):
     time: Mapped[int] = mapped_column(Integer, nullable=False)
     imdb: Mapped[float] = mapped_column(Float, nullable=False)
     votes: Mapped[int] = mapped_column(Integer, nullable=False)
-    meta_score: Mapped[float] = mapped_column(Float)
-    gross: Mapped[float] = mapped_column(Float)
+    meta_score: Mapped[float | None] = mapped_column(Float)
+    gross: Mapped[float | None] = mapped_column(Float)
     description: Mapped[str] = mapped_column(Text(250), nullable=False)
-    price: Mapped[float] = mapped_column(DECIMAL(10, 2))
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
 
     certification_id: Mapped[int] = mapped_column(
         ForeignKey("certifications.id"), nullable=False
