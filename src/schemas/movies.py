@@ -5,6 +5,10 @@ from pydantic import BaseModel
 class GenreBaseSchema(BaseModel):
     name: str
 
+    model_config = {
+        "from_attributes": True,
+    }
+
 
 class GenreCreateRequestSchema(GenreBaseSchema):
     pass
@@ -40,6 +44,10 @@ class GenreDetailSchema(GenreBaseSchema):
 
 class StarBaseSchema(BaseModel):
     name: str
+
+    model_config = {
+        "from_attributes": True,
+    }
 
 
 class StarCreateRequestSchema(StarBaseSchema):
