@@ -80,3 +80,19 @@ class StarListResponseSchema(BaseModel):
 
 class StarDetailSchema(StarBaseSchema):
     id: int
+
+
+class DirectorBaseSchema(BaseModel):
+    name: str
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class CertificationBaseSchema(BaseModel):
+    name: str
+
+    model_config = {
+        "from_attributes": True,
+    }

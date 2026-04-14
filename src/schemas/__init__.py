@@ -24,4 +24,6 @@ from src.schemas.movies import (
     StarUpdateResponseSchema,
     StarListResponseSchema,
     StarDetailSchema,
+    DirectorBaseSchema,
+    CertificationBaseSchema,
 )
