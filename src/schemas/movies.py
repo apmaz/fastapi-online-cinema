@@ -15,6 +15,11 @@ class GenreBaseSchema(BaseModel):
 class GenreCreateRequestSchema(GenreBaseSchema):
     pass
 
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.capitalize()
+
 
 class GenreCreateResponseSchema(GenreBaseSchema):
     id: int
@@ -22,6 +27,11 @@ class GenreCreateResponseSchema(GenreBaseSchema):
 
 class GenreUpdateRequestSchema(BaseModel):
     name: Optional[str] = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.capitalize()
 
 
 class GenreUpdateResponseSchema(GenreBaseSchema):
@@ -55,6 +65,11 @@ class StarBaseSchema(BaseModel):
 class StarCreateRequestSchema(StarBaseSchema):
     pass
 
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.capitalize()
+
 
 class StarCreateResponseSchema(StarBaseSchema):
     id: int
@@ -62,6 +77,11 @@ class StarCreateResponseSchema(StarBaseSchema):
 
 class StarUpdateRequestSchema(BaseModel):
     name: Optional[str] = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.capitalize()
 
 
 class StarUpdateResponseSchema(StarBaseSchema):
