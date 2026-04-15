@@ -809,9 +809,9 @@ async def update_movie(
     "/movies/",
     response_model=MovieListResponseSchema,
     summary="Get a paginated list of movies with the ability to "
-    "search by name, description, actor and director.",
+    "search by name, description, actor, director and filter by year and IMDb.",
     description="This endpoint retrieves a paginated list of movies from the database with "
-    "the ability to search by name, description, actor and director. "
+    "the ability to search by name, description, actor, director and filter by year and IMDb. "
     "Clients can specify the `page` number and the number of items per page using `per_page`. "
     "The response includes details about the movies, total pages, and total items, "
     "along with links to the previous and next pages if applicable.",
@@ -833,14 +833,16 @@ async def get_movie_list(
     ),
     actor: str | None = Query(default=None, description="Search by actors."),
     director: str | None = Query(default=None, description="Search by director."),
+    year: int | None = Query(default=None, description="Filter by year."),
+    imdb: float | None = Query(default=None, description="Filter by IMDb."),
     db: AsyncSession = Depends(get_db),
 ) -> MovieListResponseSchema:
     """
     Fetch a paginated list of movies from the database (asynchronously)
-    with the ability to search by name, description, actor and director.
+    with the ability to search by name, description, actor, director and filter by year and IMDb.
 
     This function retrieves a paginated list of movies with the ability to search by name,
-    description, actor and director, allowing the client to specify
+    description, actor, director and filter by year and IMDb, allowing the client to specify
     the page number and the number of items per page. It calculates the total pages
     and provides links to the previous and next pages when applicable.
 
@@ -851,6 +853,8 @@ async def get_movie_list(
         description (str) The description of the movie.
         actor (str) The actor of the movie.
         director (str) The director of the movie.
+        year (int) Release year of the movie.
+        imdb (float) The imdb score of the movie.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -876,6 +880,11 @@ async def get_movie_list(
         filter_condition.append(
             MovieModel.directors.any(DirectorModel.name.ilike(f"%{director}%"))
         )
+    if year:
+        filter_condition.append(MovieModel.year == year)
+
+    if imdb:
+        filter_condition.append(MovieModel.imdb == imdb)
 
     count_stmt = select(func.count(MovieModel.id))
     if filter_condition is not None:
