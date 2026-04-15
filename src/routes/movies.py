@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 from starlette import status
 
 from src.models.movies import (
@@ -808,8 +808,10 @@ async def update_movie(
 @router.get(
     "/movies/",
     response_model=MovieListResponseSchema,
-    summary="Get a paginated list of movies",
-    description="This endpoint retrieves a paginated list of movies from the database. "
+    summary="Get a paginated list of movies with the ability to "
+    "search by name, description, actor and director.",
+    description="This endpoint retrieves a paginated list of movies from the database with "
+    "the ability to search by name, description, actor and director. "
     "Clients can specify the `page` number and the number of items per page using `per_page`. "
     "The response includes details about the movies, total pages, and total items, "
     "along with links to the previous and next pages if applicable.",
@@ -825,18 +827,30 @@ async def update_movie(
 async def get_movie_list(
     page: int = Query(1, ge=1, description="Page number (1-based index)"),
     per_page: int = Query(10, ge=1, le=20, description="Number of items per page"),
+    name: str | None = Query(default=None, description="Search by movie name."),
+    description: str | None = Query(
+        default=None, description="Search by description movie."
+    ),
+    actor: str | None = Query(default=None, description="Search by actors."),
+    director: str | None = Query(default=None, description="Search by director."),
     db: AsyncSession = Depends(get_db),
 ) -> MovieListResponseSchema:
     """
-    Fetch a paginated list of movies from the database (asynchronously).
+    Fetch a paginated list of movies from the database (asynchronously)
+    with the ability to search by name, description, actor and director.
 
-    This function retrieves a paginated list of movies, allowing the client to specify
+    This function retrieves a paginated list of movies with the ability to search by name,
+    description, actor and director, allowing the client to specify
     the page number and the number of items per page. It calculates the total pages
     and provides links to the previous and next pages when applicable.
 
     Args:
         page (int) The page number to retrieve (1-based index, must be >= 1).
         per_page (int) The number of items to display per page (must be between 1 and 20).
+        name (str) The name of the movie.
+        description (str) The description of the movie.
+        actor (str) The actor of the movie.
+        director (str) The director of the movie.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -847,22 +861,48 @@ async def get_movie_list(
     """
     offset = (page - 1) * per_page
 
-    count_stmt = select(func.count(MovieModel.id))
-    result_count = await db.execute(count_stmt)
-    total_items = result_count.scalar() or 0
+    filter_condition = []
+    if name:
+        filter_condition.append(MovieModel.name.ilike(f"%{name}%"))
 
-    if not total_items:
+    if description:
+        filter_condition.append(MovieModel.description.ilike(f"%{description}%"))
+
+    if actor:
+        filter_condition.append(
+            MovieModel.stars.any(StarModel.name.ilike(f"%{actor}%"))
+        )
+    if director:
+        filter_condition.append(
+            MovieModel.directors.any(DirectorModel.name.ilike(f"%{director}%"))
+        )
+
+    count_stmt = select(func.count(MovieModel.id))
+    if filter_condition is not None:
+        count_stmt = count_stmt.where(*filter_condition)
+
+    total_items = (await db.execute(count_stmt)).scalar() or 0
+
+    if total_items == 0:
         raise HTTPException(status_code=404, detail="No movies found.")
 
-    order_by = MovieModel.default_order_by()
+    order_by = MovieModel.default_order_by(attr="id", order_by="asc")
     stmt = select(MovieModel)
+
     if order_by:
         stmt = stmt.order_by(*order_by)
 
+    if filter_condition is not None:
+        stmt = stmt.where(*filter_condition)
+
+    stmt = stmt.options(
+        selectinload(MovieModel.stars),
+        selectinload(MovieModel.directors),
+    )
+
     stmt = stmt.offset(offset).limit(per_page)
 
-    result_movies = await db.execute(stmt)
-    movies = result_movies.scalars().all()
+    movies = (await db.execute(stmt)).scalars().unique().all()
 
     if not movies:
         raise HTTPException(status_code=404, detail="No movies found.")

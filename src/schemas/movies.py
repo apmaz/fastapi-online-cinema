@@ -207,6 +207,8 @@ class MovieListItemSchema(BaseModel):
     year: int
     description: str
     imdb: float
+    stars: list[StarBaseSchema]
+    directors: list[DirectorBaseSchema]
 
     model_config = {
         "from_attributes": True,
