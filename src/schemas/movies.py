@@ -206,6 +206,7 @@ class MovieListItemSchema(BaseModel):
     name: str
     year: int
     description: str
+    votes: int
     imdb: float
     stars: list[StarBaseSchema]
     directors: list[DirectorBaseSchema]

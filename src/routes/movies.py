@@ -808,20 +808,32 @@ async def update_movie(
 @router.get(
     "/movies/",
     response_model=MovieListResponseSchema,
-    summary="Get a paginated list of movies with the ability to "
-    "search by name, description, actor, director and filter by year and IMDb.",
+    summary="Get a paginated list of movies with the ability to search by name, "
+    "description, actor, director, filter by year and IMDb "
+    "and sort by price, year, votes",
     description="This endpoint retrieves a paginated list of movies from the database with "
-    "the ability to search by name, description, actor, director and filter by year and IMDb. "
-    "Clients can specify the `page` number and the number of items per page using `per_page`. "
-    "The response includes details about the movies, total pages, and total items, "
-    "along with links to the previous and next pages if applicable.",
+    "the ability to search by name, description, actor, director and filter by year and IMDb "
+    "and sort by price, year, votes. Clients can specify the `page` number and the number "
+    "of items per page using `per_page`. The response includes details about the movies, "
+    "total pages, and total items, along with links to the previous and next pages if applicable.",
     responses={
+        400: {
+            "description": "Invalid input 'sort_by' value.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "Invalid 'sort_by' value. "
+                        "Please enter one of correct value (price, year, votes)."
+                    }
+                }
+            },
+        },
         404: {
             "description": "No movies found.",
             "content": {
                 "application/json": {"example": {"detail": "No movies found."}}
             },
-        }
+        },
     },
 )
 async def get_movie_list(
@@ -835,16 +847,23 @@ async def get_movie_list(
     director: str | None = Query(default=None, description="Search by director."),
     year: int | None = Query(default=None, description="Filter by year."),
     imdb: float | None = Query(default=None, description="Filter by IMDb."),
+    sort_by: str | None = Query(
+        default=None, description="Sort by price, year and votes fields."
+    ),
     db: AsyncSession = Depends(get_db),
 ) -> MovieListResponseSchema:
     """
     Fetch a paginated list of movies from the database (asynchronously)
-    with the ability to search by name, description, actor, director and filter by year and IMDb.
+    with the ability to search by name, description, actor, director,
+    filter by year and IMDb and sort by price, year, votes.
 
     This function retrieves a paginated list of movies with the ability to search by name,
     description, actor, director and filter by year and IMDb, allowing the client to specify
     the page number and the number of items per page. It calculates the total pages
     and provides links to the previous and next pages when applicable.
+    description, actor, director, filter by year and IMDb and sort by price, year, votes,
+    allowing the client to specify the page number and the number of items per page.
+    It calculates the total pages and provides links to the previous and next pages when applicable.
 
     Args:
         page (int) The page number to retrieve (1-based index, must be >= 1).
@@ -855,13 +874,15 @@ async def get_movie_list(
         director (str) The director of the movie.
         year (int) Release year of the movie.
         imdb (float) The imdb score of the movie.
+        sort_by (str) The field for sorting by price, year, votes.
         db (AsyncSession): The asynchronous database session.
 
     Return:
         MovieListResponseSchema: response containing the paginated list of movies and metadata.
 
     Raises:
-         HTTPException: Raises a 404 error if no movies are found for the requested page.
+        HTTPException: Raises a 400 error if invalid input 'sort_by' value.
+        HTTPException: Raises a 404 error if no movies are found for the requested page.
     """
     offset = (page - 1) * per_page
 
@@ -887,6 +908,7 @@ async def get_movie_list(
         filter_condition.append(MovieModel.imdb == imdb)
 
     count_stmt = select(func.count(MovieModel.id))
+
     if filter_condition is not None:
         count_stmt = count_stmt.where(*filter_condition)
 
@@ -895,7 +917,20 @@ async def get_movie_list(
     if total_items == 0:
         raise HTTPException(status_code=404, detail="No movies found.")
 
-    order_by = MovieModel.default_order_by(attr="id", order_by="asc")
+    allow_sort_field = ("price", "year", "votes")
+
+    if sort_by:
+        if sort_by not in allow_sort_field:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid 'sort_by' value. "
+                "Please enter one of correct value (price, year, votes).",
+            )
+        order_by = MovieModel.default_order_by(attr=sort_by, order_by="asc")
+
+    else:
+        order_by = MovieModel.default_order_by(attr="id", order_by="asc")
+
     stmt = select(MovieModel)
 
     if order_by:
