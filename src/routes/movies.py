@@ -1,16 +1,23 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 from starlette import status
 
+from config import get_jwt_auth_manager
+from exceptions import BaseSecurityError
+from models import UserModel
+from security.interfaces import JWTAuthManagerInterface
 from src.models.movies import (
     GenreModel,
     StarModel,
     DirectorModel,
     CertificationModel,
     MovieModel,
+    ReactionModel,
+    ReactionEnum,
 )
 
 from src.database.session_sqlite import get_sqlite_db as get_db
@@ -32,9 +39,11 @@ from src.schemas import (
     MovieDetailSchema,
     MovieListResponseSchema,
     MovieListItemSchema,
+    ReactionDetailSchema,
 )
 
 router = APIRouter()
+oauth2_scheme = HTTPBearer()
 
 
 @router.post(
@@ -858,9 +867,6 @@ async def get_movie_list(
     filter by year and IMDb and sort by price, year, votes.
 
     This function retrieves a paginated list of movies with the ability to search by name,
-    description, actor, director and filter by year and IMDb, allowing the client to specify
-    the page number and the number of items per page. It calculates the total pages
-    and provides links to the previous and next pages when applicable.
     description, actor, director, filter by year and IMDb and sort by price, year, votes,
     allowing the client to specify the page number and the number of items per page.
     It calculates the total pages and provides links to the previous and next pages when applicable.
@@ -1085,3 +1091,133 @@ async def delete_movie_by_id(
     await db.commit()
 
     return {"detail": "Movie deleted successfully."}
+
+
+@router.post(
+    "/movies/{movie_id}/reaction/",
+    response_model=ReactionDetailSchema,
+    summary="Create or update a movie reaction",
+    description=(
+        "Allows an authenticated user to like or dislike a movie. "
+        "If a reaction already exists, it will be updated."
+    ),
+    responses={
+        401: {
+            "description": "Unauthorized - Token has expired or Invalid token or User does not exist",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token has expired": {
+                            "summary": "Token has expired.",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "Invalid token": {
+                            "summary": "Invalid token.",
+                            "value": {"detail": "Invalid token."},
+                        },
+                        "User does not exist": {
+                            "summary": "User does not exist.",
+                            "value": {"detail": "User does not exist."},
+                        },
+                    }
+                }
+            },
+        },
+        404: {
+            "description": "Movie not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Movie with the given ID was not found."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred while processing the request.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during reaction creating."}
+                }
+            },
+        },
+    },
+)
+async def create_movie_reaction(
+    movie_id: int,
+    reaction_value: ReactionEnum,
+    auth: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
+    jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Create or update a reaction for movie.
+
+    Allows an authenticated user to like or dislike a movie. "
+    "If a reaction already exists, it will be updated."
+
+    Args:
+        movie_id (int) The unique identifier of the movie.
+        reaction_value (ReactionEnum) The reaction value ("like" or "dislike").
+        auth (HTTPAuthorizationCredentials): Authorization credentials extracted from the Authorization header
+        using the OAuth2 scheme. Contains the Bearer access token.
+        db (AsyncSession): The asynchronous database session.
+        jwt_manager (JWTAuthManagerInterface): The JWT authentication manager.
+
+    Returns:
+        ReactionDetailSchema: The details of the reaction.
+
+    Raises:
+         HTTPException:
+         - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 404 Not Found if the movie with the given ID is not found.
+        - 500 Internal Server Error - An error occurred during reaction creating.
+    """
+    token = auth.credentials
+
+    try:
+        decoded_token = jwt_manager.decode_access_token(token)
+        user_id = decoded_token.get("user_id")
+    except BaseSecurityError as error:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(error))
+
+    stmt = select(UserModel).where(UserModel.id == user_id)
+    result = await db.execute(stmt)
+    existing_user = result.scalars().first()
+
+    if not existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="User does not exist."
+        )
+
+    stmt = select(MovieModel).where(MovieModel.id == movie_id)
+    result = await db.execute(stmt)
+    existing_movie = result.scalars().first()
+
+    if not existing_movie:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie with the given ID was not found.",
+        )
+    stmt = select(ReactionModel).where(
+        (ReactionModel.user_id == user_id), (ReactionModel.movie_id == movie_id)
+    )
+    result = await db.execute(stmt)
+    reaction = result.scalars().first()
+
+    try:
+        if reaction:
+            reaction.value = reaction_value
+        else:
+            reaction = ReactionModel(
+                movie_id=movie_id, user_id=user_id, value=reaction_value
+            )
+        db.add(reaction)
+        await db.commit()
+        await db.refresh(reaction)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during reaction creating.",
+        ) from e
+
+    return ReactionDetailSchema.model_validate(reaction)
