@@ -1,3 +1,4 @@
+import enum
 from decimal import Decimal
 from typing import List
 from uuid import uuid4
@@ -14,7 +15,13 @@ from sqlalchemy import (
     Table,
     Column,
     Numeric,
+    UniqueConstraint,
+    Enum,
 )
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.models.accounts import UserModel
 
 from src.models.base import Base
 
@@ -142,6 +149,11 @@ class MovieModel(Base):
         ForeignKey("certifications.id"), nullable=False
     )
     certification: Mapped["CertificationModel"] = relationship(back_populates="movies")
+    reactions: Mapped[List["ReactionModel"]] = relationship(
+        "ReactionModel",
+        back_populates="movie",
+        cascade="all, delete-orphan",
+    )
 
     genres: Mapped[List[GenreModel]] = relationship(secondary="movies_genres")
     stars: Mapped[List[StarModel]] = relationship(secondary="movies_stars")
@@ -149,3 +161,35 @@ class MovieModel(Base):
 
     def __repr__(self):
         return f"<MovieModel(id: {self.id}, name: {self.name}, year: {self.year})>"
+
+
+class ReactionEnum(str, enum.Enum):
+    LIKE = "like"
+    DISLIKE = "dislike"
+
+
+class ReactionModel(Base):
+    __tablename__ = "reactions"
+
+    id: Mapped[int] = mapped_column(
+        autoincrement=True, primary_key=True, nullable=False
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
+    )
+
+    user: Mapped["UserModel"] = relationship("UserModel", back_populates="reactions")
+    movie: Mapped["MovieModel"] = relationship("MovieModel", back_populates="reactions")
+
+    value: Mapped[ReactionEnum] = mapped_column(Enum(ReactionEnum))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="unique_user_movie"),
+    )
+
+    def __repr__(self):
+        return f"<ReactionModel(id: {self.id}, user_id: {self.user_id}, movie_id: {self.movie_id}, value: {self.value})>"

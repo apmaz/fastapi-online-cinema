@@ -15,6 +15,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, relationship, mapped_column, validates
 
+from src.models.movies import ReactionModel
 from src import validators
 from src.models.base import Base
 from src.validators import accounts as validators
@@ -90,6 +91,12 @@ class UserModel(Base):
 
     refresh_token: Mapped[List["RefreshTokenModel"]] = relationship(
         "RefreshTokenModel",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    reactions: Mapped[List["ReactionModel"]] = relationship(
+        "ReactionModel",
         back_populates="user",
         cascade="all, delete-orphan",
     )
