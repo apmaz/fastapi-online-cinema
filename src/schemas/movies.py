@@ -237,3 +237,7 @@ class ReactionDetailSchema(BaseModel):
     model_config = {
         "from_attributes": True,
     }
+
+
+class MessageSchema(BaseModel):
+    massage: str

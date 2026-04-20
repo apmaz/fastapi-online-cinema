@@ -1,15 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 from starlette import status
 
-from config import get_jwt_auth_manager
-from exceptions import BaseSecurityError
-from models import UserModel
-from security.interfaces import JWTAuthManagerInterface
+from src.celery.dependency_celery import get_current_user
+from src.models import UserModel
 from src.models.movies import (
     GenreModel,
     StarModel,
@@ -40,6 +38,7 @@ from src.schemas import (
     MovieListResponseSchema,
     MovieListItemSchema,
     ReactionDetailSchema,
+    MessageSchema,
 )
 
 router = APIRouter()
@@ -1095,11 +1094,12 @@ async def delete_movie_by_id(
 
 @router.post(
     "/movies/{movie_id}/reaction/",
-    response_model=ReactionDetailSchema,
-    summary="Create or update a movie reaction",
+    response_model=ReactionDetailSchema | MessageSchema,
+    summary="Create, update, delete a movie reaction",
     description=(
         "Allows an authenticated user to like or dislike a movie. "
-        "If a reaction already exists, it will be updated."
+        "If a reaction already exists and its value equals the requested value, "
+        "it will be deleted. Otherwise, it will be updated."
     ),
     responses={
         401: {
@@ -1144,50 +1144,32 @@ async def delete_movie_by_id(
 async def create_movie_reaction(
     movie_id: int,
     reaction_value: ReactionEnum,
-    auth: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
-    jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
+    current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Create or update a reaction for movie.
+    Create or update or delete a reaction for movie.
 
-    Allows an authenticated user to like or dislike a movie. "
-    "If a reaction already exists, it will be updated."
+    "Allows an authenticated user to like or dislike a movie. "
+    "If a reaction already exists and its value equals the requested value, "
+    "it will be deleted. Otherwise, it will be updated."
 
     Args:
-        movie_id (int) The unique identifier of the movie.
-        reaction_value (ReactionEnum) The reaction value ("like" or "dislike").
-        auth (HTTPAuthorizationCredentials): Authorization credentials extracted from the Authorization header
-        using the OAuth2 scheme. Contains the Bearer access token.
+        movie_id (int): The unique identifier of the movie.
+        reaction_value (ReactionEnum): The reaction value ("like" or "dislike").
+        current_user (UserModel): get current user.
         db (AsyncSession): The asynchronous database session.
-        jwt_manager (JWTAuthManagerInterface): The JWT authentication manager.
 
     Returns:
         ReactionDetailSchema: The details of the reaction.
+        MessageSchema: Reaction was successfully deleted.
 
     Raises:
          HTTPException:
          - 401 Unauthorized if token has expired or invalid or user does not exist.
          - 404 Not Found if the movie with the given ID is not found.
-        - 500 Internal Server Error - An error occurred during reaction creating.
+         - 500 Internal Server Error - An error occurred during reaction creating.
     """
-    token = auth.credentials
-
-    try:
-        decoded_token = jwt_manager.decode_access_token(token)
-        user_id = decoded_token.get("user_id")
-    except BaseSecurityError as error:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(error))
-
-    stmt = select(UserModel).where(UserModel.id == user_id)
-    result = await db.execute(stmt)
-    existing_user = result.scalars().first()
-
-    if not existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="User does not exist."
-        )
-
     stmt = select(MovieModel).where(MovieModel.id == movie_id)
     result = await db.execute(stmt)
     existing_movie = result.scalars().first()
@@ -1198,18 +1180,25 @@ async def create_movie_reaction(
             detail="Movie with the given ID was not found.",
         )
     stmt = select(ReactionModel).where(
-        (ReactionModel.user_id == user_id), (ReactionModel.movie_id == movie_id)
+        (ReactionModel.user_id == current_user.id), (ReactionModel.movie_id == movie_id)
     )
     result = await db.execute(stmt)
     reaction = result.scalars().first()
 
     try:
-        if reaction:
-            reaction.value = reaction_value
-        else:
+        if reaction and reaction.value == reaction_value:
+            await db.delete(reaction)
+            await db.commit()
+
+            return MessageSchema(massage="Reaction was successfully deleted.")
+
+        elif reaction is None:
             reaction = ReactionModel(
-                movie_id=movie_id, user_id=user_id, value=reaction_value
+                movie_id=movie_id, user_id=current_user.id, value=reaction_value
             )
+        else:
+            reaction.value = reaction_value
+
         db.add(reaction)
         await db.commit()
         await db.refresh(reaction)
