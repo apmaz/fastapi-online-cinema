@@ -1,4 +1,5 @@
 import enum
+from datetime import datetime
 from decimal import Decimal
 from typing import List
 from uuid import uuid4
@@ -17,6 +18,8 @@ from sqlalchemy import (
     Numeric,
     UniqueConstraint,
     Enum,
+    DateTime,
+    func,
 )
 from typing import TYPE_CHECKING
 
@@ -154,6 +157,11 @@ class MovieModel(Base):
         back_populates="movie",
         cascade="all, delete-orphan",
     )
+    comments: Mapped[List["CommentModel"]] = relationship(
+        "CommentModel",
+        back_populates="movie",
+        cascade="all, delete-orphan",
+    )
 
     genres: Mapped[List[GenreModel]] = relationship(secondary="movies_genres")
     stars: Mapped[List[StarModel]] = relationship(secondary="movies_stars")
@@ -192,4 +200,45 @@ class ReactionModel(Base):
     )
 
     def __repr__(self):
-        return f"<ReactionModel(id: {self.id}, user_id: {self.user_id}, movie_id: {self.movie_id}, value: {self.value})>"
+        return (
+            f"<ReactionModel(id: {self.id}, "
+            f"user_id: {self.user_id}, movie_id: {self.movie_id}, "
+            f"value: {self.value})>"
+        )
+
+
+class CommentModel(Base):
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True, autoincrement=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
+    )
+    content: Mapped[str] = mapped_column(Text(400), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"), nullable=True
+    )
+
+    user: Mapped["UserModel"] = relationship("UserModel", back_populates="comments")
+    movie: Mapped["MovieModel"] = relationship("MovieModel", back_populates="comments")
+
+    def __repr__(self):
+        return (
+            f"<CommentModel(id: {self.id}, "
+            f"user_id: {self.user_id}, movie_id: {self.movie_id}, "
+            f"created_at: {self.created_at}, content: {self.content})>"
+        )

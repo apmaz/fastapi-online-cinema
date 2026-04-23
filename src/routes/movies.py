@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from fastapi.security import HTTPBearer
 from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 from starlette import status
 
+from config import get_accounts_email_notificator, get_settings
+from notifications import EmailSenderInterface
 from src.celery.dependency_celery import get_current_user
 from src.models import UserModel
 from src.models.movies import (
@@ -16,6 +18,7 @@ from src.models.movies import (
     MovieModel,
     ReactionModel,
     ReactionEnum,
+    CommentModel,
 )
 
 from src.database.session_sqlite import get_sqlite_db as get_db
@@ -39,7 +42,13 @@ from src.schemas import (
     MovieListItemSchema,
     ReactionDetailSchema,
     MessageSchema,
+    CommentCreateSchema,
+    CommentUpdateSchema,
+    CommentDetailSchema,
+    CommentListResponseSchema,
 )
+
+settings = get_settings()
 
 router = APIRouter()
 oauth2_scheme = HTTPBearer()
@@ -1093,7 +1102,7 @@ async def delete_movie_by_id(
 
 
 @router.post(
-    "/movies/{movie_id}/reaction/",
+    "/reactions/{movie_id}/",
     response_model=ReactionDetailSchema | MessageSchema,
     summary="Create, update, delete a movie reaction",
     description=(
@@ -1210,3 +1219,440 @@ async def create_movie_reaction(
         ) from e
 
     return ReactionDetailSchema.model_validate(reaction)
+
+
+@router.post(
+    "/movies/{movie_id}/comments/",
+    response_model=CommentDetailSchema,
+    summary="Create a comment for movie",
+    description="Create a comment or reply for a movie",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        404: {
+            "description": "Not found - Movie or parent comment",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_not_found": {
+                            "summary": "Movie not found",
+                            "value": {
+                                "detail": "Movie with the given ID was not found."
+                            },
+                        },
+                        "comment_not_found": {
+                            "summary": "Parent comment not found",
+                            "value": {
+                                "detail": "Parent comment with the given ID was not found."
+                            },
+                        },
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during comment creating."}
+                }
+            },
+        },
+    },
+)
+async def create_comment(
+    movie_id: int,
+    content_data: CommentCreateSchema,
+    background_tasks: BackgroundTasks,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
+) -> CommentDetailSchema:
+    """
+    Create a comment or reply for a movie.
+
+    Allows an authenticated user to create a comment on a movie or reply
+    to an existing comment. If `parent_id` is provided, an email notification is
+    sent to the user who created the parent comment.
+
+        movie_id: (int) The unique identifier of the movie.
+        content_data (CommentCreateSchema): Contains the text of the comment and an optional parent_id.
+        background_tasks: (BackgroundTasks) The background tasks to run.
+        current_user: (UserModel) Get current_user.
+        db (AsyncSession): The asynchronous database session.
+        email_sender (EmailSenderInterface): The asynchronous email sender.
+
+    Returns:
+        CommentDetailSchema: The details of the comment.
+
+    Raises:
+         HTTPException:
+         - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 404 Not Found if the movie or parent comment with the given ID is not found.
+         - 500 Internal Server Error - An error occurred during comment creating.
+    """
+    stmt = select(MovieModel).where(MovieModel.id == movie_id)
+    result = await db.execute(stmt)
+    existing_movie = result.scalars().first()
+
+    if not existing_movie:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie with the given ID was not found.",
+        )
+
+    parent_user_email = None
+
+    if content_data.parent_id:
+        stmt = (
+            select(CommentModel)
+            .where(CommentModel.id == content_data.parent_id)
+            .where(CommentModel.movie_id == movie_id)
+        )
+        result = await db.execute(stmt)
+        parent_comment = result.scalars().first()
+
+        if not parent_comment:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Parent comment with the given ID was not found.",
+            )
+
+        stmt = select(UserModel).where(UserModel.id == parent_comment.user_id)
+        result = await db.execute(stmt)
+        parent_comment_user = result.scalars().first()
+
+        if parent_comment_user:
+            parent_user_email = parent_comment_user.email
+
+    try:
+        new_comment = CommentModel(
+            user_id=current_user.id,
+            movie_id=movie_id,
+            content=content_data.content,
+            parent_id=content_data.parent_id,
+        )
+        db.add(new_comment)
+        await db.commit()
+        await db.refresh(new_comment)
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during comment creating.",
+        )
+    if parent_user_email:
+        comment_link = f"http://127.0.0.1:8000{settings.API_VERSION_PREFIX}movies/comments/{content_data.parent_id}"
+        background_tasks.add_task(
+            email_sender.send_reply_comment_email,
+            email=parent_user_email,
+            comment_link=comment_link,
+            sender_user_email=current_user.email,
+        )
+
+    return CommentDetailSchema.model_validate(new_comment)
+
+
+@router.get(
+    "/comments/{comment_id}/",
+    response_model=CommentDetailSchema,
+    summary="Get a comment",
+    description="Get a comment by ID",
+    responses={
+        404: {
+            "description": "Not Found - Comment with the received id not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Comment with the given ID was not found."}
+                }
+            },
+        }
+    },
+)
+async def get_comment_by_id(
+    comment_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> CommentDetailSchema:
+    """
+    Endpoint for retrieving a comment by ID.
+
+    Returns a detail information of comment.
+
+    Args:
+        comment_id (int) Comment ID.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        CommentDetailSchema: Returns detailed information about a comment.
+
+    Raises:
+        HTTPException:
+            - 404 Not found if a comment with the received ID not found.
+    """
+    stmt = select(CommentModel).where(CommentModel.id == comment_id)
+    result = await db.execute(stmt)
+    comment = result.scalars().first()
+
+    if not comment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment with the given ID was not found.",
+        )
+
+    return CommentDetailSchema.model_validate(comment)
+
+
+@router.patch(
+    "/comments/{comment_id}/",
+    response_model=CommentDetailSchema,
+    summary="Update a comment",
+    description="Update a comment by ID",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        404: {
+            "description": "Not Found - Comment with the given ID was not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Comment with the given ID was not found."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during comment updating."}
+                }
+            },
+        },
+    },
+)
+async def update_comment(
+    comment_id: int,
+    content_data: CommentUpdateSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CommentDetailSchema:
+    """
+    Endpoint for updating a comment.
+
+    Allows an authenticated user to update their own comment on a movie.
+
+        comment_id: (int) Comment ID.
+        content_data (CommentUpdateSchema): Contains the text of the comment.
+        current_user: (UserModel) Get current_user.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        CommentDetailSchema: The details of the comment.
+
+    Raises:
+         HTTPException:
+         - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 404 Not Found if the comment with the given ID is not found.
+         - 500 Internal Server Error - An error occurred during comment updating.
+    """
+    stmt = select(CommentModel).where(
+        CommentModel.id == comment_id, CommentModel.user_id == current_user.id
+    )
+    result = await db.execute(stmt)
+    comment = result.scalars().first()
+
+    if not comment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment with the given ID was not found.",
+        )
+
+    try:
+        comment.content = content_data.content
+        await db.commit()
+        await db.refresh(comment)
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during comment updating.",
+        )
+
+    return CommentDetailSchema.model_validate(comment)
+
+
+@router.delete(
+    "/comments/{comment_id}/",
+    summary="Delete a comment",
+    description="Delete a comment by ID",
+    responses={
+        404: {
+            "description": "Comment not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Comment with the given ID was not found."}
+                }
+            },
+        },
+    },
+    status_code=204,
+)
+async def delete_comment_by_id(
+    comment_id: int,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Delete a comment by ID.
+
+    This function deletes a comment identified by its unique ID.
+    Allows an authenticated user to delete their own comment on a movie.
+    If the comment does not exist, a 404 error is raised.
+
+    Args:
+        comment_id (int) The unique identifier of the comment to delete.
+        current_user: (UserModel) Get current_user.
+        db (AsyncSession): The asynchronous database session.
+
+    Raises:
+        HTTPException: Raises a 404 error if the comment with the given ID is not found.
+    """
+
+    stmt = select(CommentModel).where(
+        CommentModel.id == comment_id, CommentModel.user_id == current_user.id
+    )
+    result = await db.execute(stmt)
+    comment = result.scalars().first()
+
+    if not comment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment with the given ID was not found.",
+        )
+
+    await db.delete(comment)
+    await db.commit()
+
+
+@router.get(
+    "/movies/{movie_id}/comments/",
+    response_model=CommentListResponseSchema,
+    summary="Get a paginated list of comments for a movie",
+    description="Get a paginated list of comments for a movie. The response includes "
+    "details about the comments, total pages, and total items, along with links to the "
+    "previous and next pages if applicable.",
+    responses={
+        404: {
+            "description": "Movie not found.",
+            "content": {
+                "application/json": {"example": {"detail": "Movie not found."}}
+            },
+        },
+    },
+)
+async def get_movie_comments_list(
+    movie_id: int,
+    page: int = Query(1, ge=1, description="Page number (1-based index)"),
+    per_page: int = Query(10, ge=1, le=20, description="Number of items per page"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Get a paginated list of comments for a movie by ID
+
+    Get a paginated list of comments for a movie. The response includes "
+    "details about the comments, total pages, and total items, along with links to the "
+    "previous and next pages if applicable.",
+
+    movie_id (int) The unique identifier of the movie to update.
+    page (int) The page number to retrieve (1-based index, must be >= 1).
+    per_page (int) The number of items to display per page (must be between 1 and 20).
+    db (AsyncSession): The asynchronous database session.
+
+    Return:
+        CommentListResponseSchema: response containing the paginated list of comments for a movie by ID.
+
+    Raises:
+        HTTPException: Raises a 404 error if movie no found.
+    """
+    stmt = select(MovieModel).where(MovieModel.id == movie_id)
+    result = await db.execute(stmt)
+    movie = result.scalars().first()
+
+    if not movie:
+        raise HTTPException(status_code=404, detail="Movie not found.")
+
+    offset = (page - 1) * per_page
+    count_stmt = select(func.count(CommentModel.id)).where(
+        CommentModel.movie_id == movie_id
+    )
+    total_items = (await db.execute(count_stmt)).scalar() or 0
+
+    stmt = (
+        select(CommentModel)
+        .where(CommentModel.movie_id == movie_id)
+        .order_by(CommentModel.created_at.desc())
+        .offset(offset)
+        .limit(per_page)
+    )
+
+    comments = (await db.execute(stmt)).scalars().all()
+
+    comments_list = [
+        CommentDetailSchema.model_validate(comment) for comment in comments
+    ]
+
+    total_pages = (total_items + per_page - 1) // per_page
+
+    response = CommentListResponseSchema(
+        comments=comments_list,
+        prev_page=(
+            f"/movies/{movie_id}/comments/?page={page - 1}&per_page={per_page}"
+            if page > 1
+            else None
+        ),
+        next_page=(
+            f"/movies/{movie_id}/comments/?page={page + 1}&per_page={per_page}"
+            if page < total_pages
+            else None
+        ),
+        total_pages=total_pages,
+        total_items=total_items,
+    )
+
+    return response

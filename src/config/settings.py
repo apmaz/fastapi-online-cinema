@@ -22,6 +22,7 @@ class BaseAppSettings(BaseSettings):
     ACTIVATION_COMPLETE_EMAIL_TEMPLATE_NAME: str = "activation_complete.html"
     PASSWORD_RESET_TEMPLATE_NAME: str = "password_reset_request.html"
     PASSWORD_RESET_COMPLETE_TEMPLATE_NAME: str = "password_reset_complete.html"
+    REPLY_COMMENT_TEMPLATE_NAME: str = "reply_comment.html"
 
     MAILHOG_API_PORT: int = os.getenv("MAILHOG_API_PORT", 8025)
 

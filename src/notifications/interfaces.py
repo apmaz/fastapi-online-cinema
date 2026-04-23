@@ -48,3 +48,20 @@ class EmailSenderInterface(ABC):
             login_link (str): The login link to include in the email.
         """
         pass
+
+    @abstractmethod
+    async def send_reply_comment_email(
+        self,
+        email: str,
+        comment_link: str,
+        sender_user_email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification about a reply left on the comment.
+
+        Args:
+            email (str): The recipient's email address.
+            comment_link (str): TLink to the comment.
+            sender_user_email (str): The sender's email address.
+        """
+        pass
