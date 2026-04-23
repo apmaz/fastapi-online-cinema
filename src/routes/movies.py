@@ -845,12 +845,6 @@ async def update_movie(
                 }
             },
         },
-        404: {
-            "description": "No movies found.",
-            "content": {
-                "application/json": {"example": {"detail": "No movies found."}}
-            },
-        },
     },
 )
 async def get_movie_list(
@@ -896,11 +890,10 @@ async def get_movie_list(
 
     Raises:
         HTTPException: Raises a 400 error if invalid input 'sort_by' value.
-        HTTPException: Raises a 404 error if no movies are found for the requested page.
     """
     offset = (page - 1) * per_page
-
     filter_condition = []
+
     if name:
         filter_condition.append(MovieModel.name.ilike(f"%{name}%"))
 
@@ -911,10 +904,12 @@ async def get_movie_list(
         filter_condition.append(
             MovieModel.stars.any(StarModel.name.ilike(f"%{actor}%"))
         )
+
     if director:
         filter_condition.append(
             MovieModel.directors.any(DirectorModel.name.ilike(f"%{director}%"))
         )
+
     if year:
         filter_condition.append(MovieModel.year == year)
 
@@ -927,10 +922,6 @@ async def get_movie_list(
         count_stmt = count_stmt.where(*filter_condition)
 
     total_items = (await db.execute(count_stmt)).scalar() or 0
-
-    if total_items == 0:
-        raise HTTPException(status_code=404, detail="No movies found.")
-
     allow_sort_field = ("price", "year", "votes")
 
     if sort_by:
@@ -941,7 +932,6 @@ async def get_movie_list(
                 "Please enter one of correct value (price, year, votes).",
             )
         order_by = MovieModel.default_order_by(attr=sort_by, order_by="asc")
-
     else:
         order_by = MovieModel.default_order_by(attr="id", order_by="asc")
 
@@ -957,18 +947,10 @@ async def get_movie_list(
         selectinload(MovieModel.stars),
         selectinload(MovieModel.directors),
     )
-
     stmt = stmt.offset(offset).limit(per_page)
-
     movies = (await db.execute(stmt)).scalars().unique().all()
-
-    if not movies:
-        raise HTTPException(status_code=404, detail="No movies found.")
-
     movie_list = [MovieListItemSchema.model_validate(movie) for movie in movies]
-
     total_pages = (total_items + per_page - 1) // per_page
-
     response = MovieListResponseSchema(
         movies=movie_list,
         prev_page=(
