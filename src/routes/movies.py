@@ -57,7 +57,7 @@ oauth2_scheme = HTTPBearer()
 @router.post(
     "/genres/",
     response_model=GenreCreateResponseSchema,
-    summary="Creates a new genre.",
+    summary="Creates a new genre",
     description="Creates a new genre in the database.",
     status_code=status.HTTP_201_CREATED,
     responses={
@@ -128,7 +128,7 @@ async def create_genre(
 @router.patch(
     "/genres/{genre_id}/",
     response_model=GenreUpdateResponseSchema,
-    summary="Updates genre.",
+    summary="Updates genre",
     description="Updates an existing genre by ID.",
     responses={
         404: {
@@ -220,7 +220,7 @@ async def update_genre(
 @router.get(
     "/genres/",
     response_model=GenreListResponseSchema,
-    summary="Get a list of genres.",
+    summary="Get a list of genres",
     description="Returns a list of genres.",
 )
 async def get_genre_list(db: AsyncSession = Depends(get_db)) -> GenreListResponseSchema:
@@ -243,9 +243,9 @@ async def get_genre_list(db: AsyncSession = Depends(get_db)) -> GenreListRespons
 
 
 @router.get(
-    "/genres/{genre_id}",
+    "/genres/{genre_id}/",
     response_model=GenreDetailSchema,
-    summary="Get a genre.",
+    summary="Get a genre",
     description="Get a genre by ID.",
     responses={
         404: {
@@ -339,7 +339,7 @@ async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)) 
 @router.post(
     "/stars/",
     response_model=StarCreateResponseSchema,
-    summary="Creates a new star.",
+    summary="Creates a new star",
     description="Creates a new star in the database.",
     status_code=status.HTTP_201_CREATED,
     responses={
@@ -410,7 +410,7 @@ async def create_star(
 @router.patch(
     "/stars/{star_id}/",
     response_model=StarUpdateResponseSchema,
-    summary="Updates star.",
+    summary="Updates star",
     description="Updates an existing star by ID.",
     responses={
         404: {
@@ -502,7 +502,7 @@ async def update_star(
 @router.get(
     "/stars/",
     response_model=StarListResponseSchema,
-    summary="Get a list of stars.",
+    summary="Get a list of stars",
     description="Returns a list of stars.",
 )
 async def get_stars_list(db: AsyncSession = Depends(get_db)) -> StarListResponseSchema:
@@ -525,9 +525,9 @@ async def get_stars_list(db: AsyncSession = Depends(get_db)) -> StarListResponse
 
 
 @router.get(
-    "/stars/{star_id}",
+    "/stars/{star_id}/",
     response_model=StarDetailSchema,
-    summary="Get a star.",
+    summary="Get a star",
     description="Get a star by ID.",
     responses={
         404: {
@@ -1102,7 +1102,7 @@ async def delete_movie_by_id(
 
 
 @router.post(
-    "/reactions/{movie_id}/",
+    "/movies/{movie_id}/reactions/",
     response_model=ReactionDetailSchema | MessageSchema,
     summary="Create, update, delete a movie reaction",
     description=(
