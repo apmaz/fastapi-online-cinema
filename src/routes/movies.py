@@ -61,6 +61,27 @@ oauth2_scheme = HTTPBearer()
     description="Creates a new genre in the database.",
     status_code=status.HTTP_201_CREATED,
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         409: {
             "description": "Conflict - Genre with this name already exists.",
             "content": {
@@ -80,7 +101,9 @@ oauth2_scheme = HTTPBearer()
     },
 )
 async def create_genre(
-    genre: GenreCreateRequestSchema, db: AsyncSession = Depends(get_db)
+    genre: GenreCreateRequestSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> GenreCreateResponseSchema:
     """
     Endpoint for genre creation.
@@ -91,6 +114,7 @@ async def create_genre(
 
     Args:
         genre (GenreCreateRequestSchema) Contains the genre name.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -98,6 +122,7 @@ async def create_genre(
 
     Raises:
         HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 409 Conflict if a genre with the same name exists.
             - 500 Internal Server Error if an error occurs during genre creation.
     """
@@ -131,6 +156,27 @@ async def create_genre(
     summary="Updates genre",
     description="Updates an existing genre by ID.",
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         404: {
             "description": "Not Found - Genre with the received id not found.",
             "content": {
@@ -158,7 +204,10 @@ async def create_genre(
     },
 )
 async def update_genre(
-    genre_id: int, genre: GenreUpdateRequestSchema, db: AsyncSession = Depends(get_db)
+    genre_id: int,
+    genre: GenreUpdateRequestSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> GenreUpdateResponseSchema:
     """
     Endpoint for genre updating.
@@ -171,6 +220,7 @@ async def update_genre(
     Args:
         genre_id (int) Genre ID.
         genre (GenreUpdateRequestSchema) Contains the genre name.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -178,11 +228,11 @@ async def update_genre(
 
     Raises:
         HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 404 Not found if a genre with the received ID not found.
             - 409 Conflict Genre with this name already exists.
             - 500 Internal Server Error if an error occurs during genre updating.
     """
-
     stmt = select(GenreModel).where(GenreModel.id == genre_id)
     result = await db.execute(stmt)
     db_genre = result.scalars().one_or_none()
@@ -297,6 +347,27 @@ async def get_genre_by_id(
         "If the genre exists, it will be deleted."
     ),
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         404: {
             "description": "Not Found - Genre with the received id not found.",
             "content": {
@@ -308,7 +379,11 @@ async def get_genre_by_id(
     },
     status_code=204,
 )
-async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)) -> None:
+async def delete_genre_by_id(
+    genre_id: int,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
     """
     Delete a genre by ID.
 
@@ -317,10 +392,12 @@ async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)) 
 
     Args:
         genre_id (int) Genre ID.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 404 Not found if a genre with the received ID not found.
     """
     stmt = select(GenreModel).where(GenreModel.id == genre_id)
@@ -343,6 +420,27 @@ async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)) 
     description="Creates a new star in the database.",
     status_code=status.HTTP_201_CREATED,
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         409: {
             "description": "Conflict - Star with this name already exists.",
             "content": {
@@ -362,7 +460,9 @@ async def delete_genre_by_id(genre_id: int, db: AsyncSession = Depends(get_db)) 
     },
 )
 async def create_star(
-    star: StarCreateRequestSchema, db: AsyncSession = Depends(get_db)
+    star: StarCreateRequestSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> StarCreateResponseSchema:
     """
     Endpoint for star creation.
@@ -373,6 +473,7 @@ async def create_star(
 
     Args:
         star (StarCreateRequestSchema) Contains the star name.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -380,6 +481,7 @@ async def create_star(
 
     Raises:
         HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 409 Conflict if a star with the same name exists.
             - 500 Internal Server Error if an error occurs during star creation.
     """
@@ -413,6 +515,27 @@ async def create_star(
     summary="Updates star",
     description="Updates an existing star by ID.",
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         404: {
             "description": "Not Found - Star with the received id not found.",
             "content": {
@@ -440,7 +563,10 @@ async def create_star(
     },
 )
 async def update_star(
-    star_id: int, star: StarUpdateRequestSchema, db: AsyncSession = Depends(get_db)
+    star_id: int,
+    star: StarUpdateRequestSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> StarUpdateResponseSchema:
     """
     Endpoint for star updating.
@@ -453,6 +579,7 @@ async def update_star(
     Args:
         star_id (int) Star ID.
         star (StarUpdateRequestSchema) Contains the star name.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -460,11 +587,11 @@ async def update_star(
 
     Raises:
         HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 404 Not found If a star with the received ID not found.
             - 409 Conflict Star with this name already exists.
             - 500 Internal Server Error if an error occurs during star updating.
     """
-
     stmt = select(StarModel).where(StarModel.id == star_id)
     result = await db.execute(stmt)
     db_star = result.scalars().one_or_none()
@@ -579,6 +706,27 @@ async def get_star_by_id(
         "If the star exists, it will be deleted."
     ),
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         404: {
             "description": "Not Found - Star with the received id not found.",
             "content": {
@@ -590,7 +738,11 @@ async def get_star_by_id(
     },
     status_code=204,
 )
-async def delete_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)) -> None:
+async def delete_star_by_id(
+    star_id: int,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
     """
     Delete a star by ID.
 
@@ -599,10 +751,12 @@ async def delete_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)) ->
 
     Args:
         star_id (int) Star ID.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 404 Not found if a star with the received ID not found.
     """
     stmt = select(StarModel).where(StarModel.id == star_id)
@@ -636,11 +790,45 @@ async def delete_star_by_id(star_id: int, db: AsyncSession = Depends(get_db)) ->
                 "application/json": {"example": {"detail": "Invalid input data."}}
             },
         },
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Movie with the same name and date already exists",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "A movie with the name The movei and release year "
+                        f"2017 already exists."
+                    }
+                }
+            },
+        },
     },
     status_code=201,
 )
 async def create_movie(
-    movie_data: MovieCreateSchema, db: AsyncSession = Depends(get_db)
+    movie_data: MovieCreateSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> MovieDetailSchema:
     """
     Add a new movie to the database.
@@ -651,6 +839,7 @@ async def create_movie(
 
     Args:
         movie_data (MovieCreateSchema) The data required to create a new movie.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -658,8 +847,9 @@ async def create_movie(
 
     Raises:
         HTTPException:
-        - 409 if a movie with the same name and date already exists.
         - 400 if input data is invalid (e.g., violating a constraint).
+        - 401 Unauthorized if token has expired or invalid or user does not exist.
+        - 409 if a movie with the same name and date already exists.
     """
     existing_stmt = select(MovieModel).where(
         (MovieModel.name == movie_data.name), (MovieModel.year == movie_data.year)
@@ -768,6 +958,27 @@ async def create_movie(
                 }
             },
         },
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -781,6 +992,7 @@ async def create_movie(
 async def update_movie(
     movie_id: int,
     movie_data: MovieUpdateSchema,
+    current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -792,13 +1004,16 @@ async def update_movie(
     Args:
         movie_id (int) The unique identifier of the movie to update.
         movie_data (MovieUpdateSchema) The updated data for the movie.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
         None: A response indicating the successful update of the movie.
 
     Raises:
-        HTTPException: Raises a 404 error if the movie with the given ID is not found.
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 404 error if the movie with the given ID is not found.
     """
     stmt = select(MovieModel).where(MovieModel.id == movie_id)
     result = await db.execute(stmt)
@@ -889,7 +1104,8 @@ async def get_movie_list(
         MovieListResponseSchema: response containing the paginated list of movies and metadata.
 
     Raises:
-        HTTPException: Raises a 400 error if invalid input 'sort_by' value.
+        HTTPException:
+            - 400 Invalid input error if invalid input 'sort_by' value.
     """
     offset = (page - 1) * per_page
     filter_condition = []
@@ -1005,7 +1221,8 @@ async def get_movie_by_id(
         MovieDetailResponseSchema: The details of the requested movie.
 
     Raises:
-         HTTPException: Raises a 404 error if the movie with the given ID is not found.
+         HTTPException:
+            - 404 Not found error if the movie with the given ID is not found.
     """
     stmt = (
         select(MovieModel)
@@ -1037,6 +1254,27 @@ async def get_movie_by_id(
     "a 404 error will be returned.",
     responses={
         204: {"description": "Movie deleted successfully."},
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -1050,6 +1288,7 @@ async def get_movie_by_id(
 )
 async def delete_movie_by_id(
     movie_id: int,
+    current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -1060,13 +1299,16 @@ async def delete_movie_by_id(
 
     Args:
         movie_id (int) The unique identifier of the movie to delete.
+        current_user: (UserModel) Get current_user.
         db (AsyncSession): The asynchronous database session.
 
     Return:
         None: A response indicating the successful deletion of the movie.
 
     Raises:
-        HTTPException: Raises a 404 error if the movie with the given ID is not found.
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 404 Not found error if the movie with the given ID is not found.
     """
     stmt = select(MovieModel).where(MovieModel.id == movie_id)
     result = await db.execute(stmt)
@@ -1504,6 +1746,27 @@ async def update_comment(
     summary="Delete a comment",
     description="Delete a comment by ID",
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
         404: {
             "description": "Comment not found.",
             "content": {
@@ -1533,7 +1796,9 @@ async def delete_comment_by_id(
         db (AsyncSession): The asynchronous database session.
 
     Raises:
-        HTTPException: Raises a 404 error if the comment with the given ID is not found.
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 404 Not found error if the comment with the given ID is not found.
     """
 
     stmt = select(CommentModel).where(
