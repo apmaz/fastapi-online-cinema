@@ -236,9 +236,50 @@ class CommentModel(Base):
     user: Mapped["UserModel"] = relationship("UserModel", back_populates="comments")
     movie: Mapped["MovieModel"] = relationship("MovieModel", back_populates="comments")
 
+    comment_reactions: Mapped[List["CommentReactionModel"]] = relationship(
+        "CommentReactionModel",
+        back_populates="comment",
+        cascade="all, delete-orphan",
+    )
+
     def __repr__(self):
         return (
             f"<CommentModel(id: {self.id}, "
             f"user_id: {self.user_id}, movie_id: {self.movie_id}, "
             f"created_at: {self.created_at}, content: {self.content})>"
+        )
+
+
+class CommentReactionModel(Base):
+    __tablename__ = "comment_reactions"
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True, autoincrement=True, nullable=False
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    comment_id: Mapped[int] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"), nullable=False
+    )
+
+    user: Mapped["UserModel"] = relationship(
+        "UserModel", back_populates="comment_reactions"
+    )
+    comment: Mapped["CommentModel"] = relationship(
+        "CommentModel", back_populates="comment_reactions"
+    )
+
+    value: Mapped[ReactionEnum] = mapped_column(Enum(ReactionEnum))
+
+    ___table_args__ = (
+        UniqueConstraint("user_id", "comment_id", name="unique_user_comment_reaction"),
+    )
+
+    def __repr__(self):
+        return (
+            f"<CommentReactionModel(id: {self.id}, "
+            f"user_id: {self.user_id}, comment_id: {self.comment_id}, "
+            f"value: {self.value})>"
         )

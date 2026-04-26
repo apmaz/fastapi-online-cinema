@@ -40,6 +40,7 @@ def get_accounts_email_notificator(
         password_email_template_name=settings.PASSWORD_RESET_TEMPLATE_NAME,
         password_complete_email_template_name=settings.PASSWORD_RESET_COMPLETE_TEMPLATE_NAME,
         reply_comment_template_name=settings.REPLY_COMMENT_TEMPLATE_NAME,
+        like_comment_template_name=settings.LIKE_COMMENT_TEMPLATE_NAME,
     )
 
 

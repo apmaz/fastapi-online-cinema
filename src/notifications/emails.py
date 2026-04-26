@@ -24,6 +24,7 @@ class EmailSender(EmailSenderInterface):
         password_email_template_name: str,
         password_complete_email_template_name: str,
         reply_comment_template_name: str,
+        like_comment_template_name: str,
     ):
         self._hostname = hostname
         self._port = port
@@ -39,6 +40,7 @@ class EmailSender(EmailSenderInterface):
             password_complete_email_template_name
         )
         self._reply_comment_template_name = reply_comment_template_name
+        self._like_comment_template_name = like_comment_template_name
 
         self._env = Environment(loader=FileSystemLoader(template_dir))
 
@@ -149,4 +151,27 @@ class EmailSender(EmailSenderInterface):
             email=email, comment_link=comment_link, sender_user_email=sender_user_email
         )
         subject = "You got a reply to your comment"
+        await self._send_email(email, subject, html_content)
+
+    async def send_like_comment_email(
+        self,
+        email: str,
+        comment_link: str,
+        sender_user_email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification about a like reaction on a comment.
+
+        Args:
+            email (str): The recipient's email address.
+            comment_link (str): TLink to the comment.
+            sender_user_email (str): The sender's email address.
+        """
+        template = self._env.get_template(self._like_comment_template_name)
+        html_content = template.render(
+            email=email,
+            comment_link=comment_link,
+            sender_user_email=sender_user_email,
+        )
+        subject = "You got a like to your comment"
         await self._send_email(email, subject, html_content)

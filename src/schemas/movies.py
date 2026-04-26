@@ -295,3 +295,14 @@ class CommentListResponseSchema(BaseModel):
     model_config = {
         "from_attributes": True,
     }
+
+
+class CommentReactionDetailSchema(BaseModel):
+    id: int
+    user_id: int
+    comment_id: int
+    value: str
+
+    model_config = {
+        "from_attributes": True,
+    }

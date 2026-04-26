@@ -37,4 +37,5 @@ from src.schemas.movies import (
     CommentUpdateSchema,
     CommentDetailSchema,
     CommentListResponseSchema,
+    CommentReactionDetailSchema,
 )

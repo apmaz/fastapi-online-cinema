@@ -19,6 +19,7 @@ from src.models.movies import (
     ReactionModel,
     ReactionEnum,
     CommentModel,
+    CommentReactionModel,
 )
 
 from src.database.session_sqlite import get_sqlite_db as get_db
@@ -46,6 +47,7 @@ from src.schemas import (
     CommentUpdateSchema,
     CommentDetailSchema,
     CommentListResponseSchema,
+    CommentReactionDetailSchema,
 )
 
 settings = get_settings()
@@ -1903,3 +1905,161 @@ async def get_movie_comments_list(
     )
 
     return response
+
+
+@router.post(
+    "/comments/{comment_id}/reactions/",
+    response_model=CommentReactionDetailSchema | MessageSchema,
+    summary="Create, update, delete a comment reaction",
+    description=(
+        "Allows an authenticated user to like or dislike a comment that is not their own. "
+        "If a reaction already exists and its value equals the requested value, "
+        "it will be deleted. Otherwise, it will be updated."
+    ),
+    responses={
+        401: {
+            "description": "Unauthorized - Token has expired or Invalid token or User does not exist",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token has expired": {
+                            "summary": "Token has expired.",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "Invalid token": {
+                            "summary": "Invalid token.",
+                            "value": {"detail": "Invalid token."},
+                        },
+                        "User does not exist": {
+                            "summary": "User does not exist.",
+                            "value": {"detail": "User does not exist."},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User cannot react to your own comment.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "You cannot react to your own comment."}
+                }
+            },
+        },
+        404: {
+            "description": "Comment not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Comment with the given ID was not found."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred while processing the request.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during reaction creating."}
+                }
+            },
+        },
+    },
+)
+async def create_comment_reaction(
+    comment_id: int,
+    reaction_value: ReactionEnum,
+    background_tasks: BackgroundTasks,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
+):
+    """
+    Create or update or delete a reaction for comment.
+
+    "Allows an authenticated user to like or dislike a comment that is not their own. "
+    "If a reaction already exists and its value equals the requested value, "
+    "it will be deleted. Otherwise, it will be updated."
+
+    Args:
+        comment_id (int): The unique identifier of the comment.
+        reaction_value (ReactionEnum): The reaction value ("like" or "dislike").
+        current_user (UserModel): get current user.
+        db (AsyncSession): The asynchronous database session.
+        background_tasks: (BackgroundTasks) The background tasks to run.
+        email_sender (EmailSenderInterface): The asynchronous email sender.
+
+    Returns:
+        CommentReactionDetailSchema: The details of the reaction.
+        MessageSchema: Reaction was successfully deleted.
+
+    Raises:
+         HTTPException:
+         - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 403 Forbidden if user try creating a reaction to your own comment
+         - 404 Not Found if the comment with the given ID is not found.
+         - 500 Internal Server Error - An error occurred during reaction creating.
+    """
+    stmt = select(CommentModel).where(CommentModel.id == comment_id)
+    result = await db.execute(stmt)
+    comment = result.scalars().first()
+
+    if not comment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment with the given ID was not found.",
+        )
+
+    if comment.user_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot react to your own comment.",
+        )
+
+    stmt = select(CommentReactionModel).where(
+        (CommentReactionModel.user_id == current_user.id),
+        (CommentReactionModel.comment_id == comment_id),
+    )
+    result = await db.execute(stmt)
+    reaction = result.scalars().first()
+
+    try:
+        if reaction and reaction.value == reaction_value:
+            await db.delete(reaction)
+            await db.commit()
+
+            return MessageSchema(
+                massage="Reaction to a comment was successfully deleted."
+            )
+
+        elif reaction is None:
+            reaction = CommentReactionModel(
+                comment_id=comment_id, user_id=current_user.id, value=reaction_value
+            )
+        else:
+            reaction.value = reaction_value
+
+        db.add(reaction)
+        await db.commit()
+        await db.refresh(reaction)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during reaction creating.",
+        ) from e
+
+    if reaction_value == "like":
+        stmt = select(UserModel).where(UserModel.id == comment.user_id)
+        result = await db.execute(stmt)
+        user = result.scalars().first()
+
+        comment_link = (
+            f"http://127.0.0.1:8000{settings.API_VERSION_PREFIX}/comments/{comment.id}"
+        )
+        background_tasks.add_task(
+            email_sender.send_like_comment_email,
+            email=user.email,
+            comment_link=comment_link,
+            sender_user_email=current_user.email,
+        )
+
+    return CommentReactionDetailSchema.model_validate(reaction)

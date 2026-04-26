@@ -65,3 +65,20 @@ class EmailSenderInterface(ABC):
             sender_user_email (str): The sender's email address.
         """
         pass
+
+    @abstractmethod
+    async def send_like_comment_email(
+        self,
+        email: str,
+        comment_link: str,
+        sender_user_email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification about a like reaction on a comment.
+
+        Args:
+            email (str): The recipient's email address.
+            comment_link (str): TLink to the comment.
+            sender_user_email (str): The sender's email address.
+        """
+        pass
