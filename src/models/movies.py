@@ -152,8 +152,8 @@ class MovieModel(Base):
         ForeignKey("certifications.id"), nullable=False
     )
     certification: Mapped["CertificationModel"] = relationship(back_populates="movies")
-    reactions: Mapped[List["ReactionModel"]] = relationship(
-        "ReactionModel",
+    movie_reactions: Mapped[List["MovieReactionModel"]] = relationship(
+        "MovieReactionModel",
         back_populates="movie",
         cascade="all, delete-orphan",
     )
@@ -176,8 +176,8 @@ class ReactionEnum(str, enum.Enum):
     DISLIKE = "dislike"
 
 
-class ReactionModel(Base):
-    __tablename__ = "reactions"
+class MovieReactionModel(Base):
+    __tablename__ = "movie_reactions"
 
     id: Mapped[int] = mapped_column(
         autoincrement=True, primary_key=True, nullable=False
@@ -190,8 +190,12 @@ class ReactionModel(Base):
         ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
     )
 
-    user: Mapped["UserModel"] = relationship("UserModel", back_populates="reactions")
-    movie: Mapped["MovieModel"] = relationship("MovieModel", back_populates="reactions")
+    user: Mapped["UserModel"] = relationship(
+        "UserModel", back_populates="movie_reactions"
+    )
+    movie: Mapped["MovieModel"] = relationship(
+        "MovieModel", back_populates="movie_reactions"
+    )
 
     value: Mapped[ReactionEnum] = mapped_column(Enum(ReactionEnum))
 
@@ -201,7 +205,7 @@ class ReactionModel(Base):
 
     def __repr__(self):
         return (
-            f"<ReactionModel(id: {self.id}, "
+            f"<MovieReactionModel(id: {self.id}, "
             f"user_id: {self.user_id}, movie_id: {self.movie_id}, "
             f"value: {self.value})>"
         )

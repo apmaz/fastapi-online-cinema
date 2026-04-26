@@ -229,7 +229,7 @@ class MovieListResponseSchema(BaseModel):
     }
 
 
-class ReactionDetailSchema(BaseModel):
+class MovieReactionDetailSchema(BaseModel):
     id: int
     user_id: int
     movie_id: int

@@ -31,7 +31,7 @@ from src.schemas.movies import (
     MovieDetailSchema,
     MovieListResponseSchema,
     MovieListItemSchema,
-    ReactionDetailSchema,
+    MovieReactionDetailSchema,
     MessageSchema,
     CommentCreateSchema,
     CommentUpdateSchema,

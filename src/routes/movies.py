@@ -16,7 +16,7 @@ from src.models.movies import (
     DirectorModel,
     CertificationModel,
     MovieModel,
-    ReactionModel,
+    MovieReactionModel,
     ReactionEnum,
     CommentModel,
     CommentReactionModel,
@@ -41,7 +41,7 @@ from src.schemas import (
     MovieDetailSchema,
     MovieListResponseSchema,
     MovieListItemSchema,
-    ReactionDetailSchema,
+    MovieReactionDetailSchema,
     MessageSchema,
     CommentCreateSchema,
     CommentUpdateSchema,
@@ -1329,7 +1329,7 @@ async def delete_movie_by_id(
 
 @router.post(
     "/movies/{movie_id}/reactions/",
-    response_model=ReactionDetailSchema | MessageSchema,
+    response_model=MovieReactionDetailSchema | MessageSchema,
     summary="Create, update, delete a movie reaction",
     description=(
         "Allows an authenticated user to like or dislike a movie. "
@@ -1414,8 +1414,9 @@ async def create_movie_reaction(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Movie with the given ID was not found.",
         )
-    stmt = select(ReactionModel).where(
-        (ReactionModel.user_id == current_user.id), (ReactionModel.movie_id == movie_id)
+    stmt = select(MovieReactionModel).where(
+        (MovieReactionModel.user_id == current_user.id),
+        (MovieReactionModel.movie_id == movie_id),
     )
     result = await db.execute(stmt)
     reaction = result.scalars().first()
@@ -1428,7 +1429,7 @@ async def create_movie_reaction(
             return MessageSchema(massage="Reaction was successfully deleted.")
 
         elif reaction is None:
-            reaction = ReactionModel(
+            reaction = MovieReactionModel(
                 movie_id=movie_id, user_id=current_user.id, value=reaction_value
             )
         else:
@@ -1444,7 +1445,7 @@ async def create_movie_reaction(
             detail="An error occurred during reaction creating.",
         ) from e
 
-    return ReactionDetailSchema.model_validate(reaction)
+    return MovieReactionDetailSchema.model_validate(reaction)
 
 
 @router.post(
