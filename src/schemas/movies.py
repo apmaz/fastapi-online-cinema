@@ -192,6 +192,8 @@ class MovieUpdateSchema(BaseModel):
 
 class MovieDetailSchema(MovieBaseSchema):
     id: int
+    like_reaction: int = Field(default=0)
+    dislike_reaction: int = Field(default=0)
     certification: CertificationBaseSchema
     genres: list[GenreBaseSchema]
     stars: list[StarBaseSchema]
@@ -279,6 +281,8 @@ class CommentDetailSchema(BaseModel):
     created_at: datetime
     updated_at: datetime
     parent_id: int | None = None
+    like_reaction: int = Field(default=0)
+    dislike_reaction: int = Field(default=0)
 
     model_config = {
         "from_attributes": True,

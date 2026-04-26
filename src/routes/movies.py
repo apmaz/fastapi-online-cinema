@@ -1245,6 +1245,23 @@ async def get_movie_by_id(
             status_code=404, detail="Movie with the given ID was not found."
         )
 
+    count_like_stmt = select(func.count()).where(
+        MovieReactionModel.movie_id == movie_id,
+        MovieReactionModel.value == ReactionEnum.LIKE,
+    )
+    result = await db.execute(count_like_stmt)
+    like_reaction = result.scalar_one()
+
+    count_dislike_stmt = select(func.count()).where(
+        MovieReactionModel.movie_id == movie_id,
+        MovieReactionModel.value == ReactionEnum.DISLIKE,
+    )
+    result = await db.execute(count_dislike_stmt)
+    dislike_reaction = result.scalar_one()
+
+    movie.like_reaction = like_reaction
+    movie.dislike_reaction = dislike_reaction
+
     return MovieDetailSchema.model_validate(movie)
 
 
@@ -1644,6 +1661,23 @@ async def get_comment_by_id(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Comment with the given ID was not found.",
         )
+
+    count_like_stmt = select(func.count()).where(
+        CommentReactionModel.comment_id == comment.id,
+        CommentReactionModel.value == ReactionEnum.LIKE,
+    )
+    result = await db.execute(count_like_stmt)
+    like_reaction = result.scalar_one()
+
+    count_dislike_stmt = select(func.count()).where(
+        CommentReactionModel.comment_id == comment.id,
+        CommentReactionModel.value == ReactionEnum.DISLIKE,
+    )
+    result = await db.execute(count_dislike_stmt)
+    dislike_reaction = result.scalar_one()
+
+    comment.like_reaction = like_reaction
+    comment.dislike_reaction = dislike_reaction
 
     return CommentDetailSchema.model_validate(comment)
 
