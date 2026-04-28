@@ -38,4 +38,6 @@ from src.schemas.movies import (
     CommentDetailSchema,
     CommentListResponseSchema,
     CommentReactionDetailSchema,
+    FavoriteCreateResponseSchema,
+    FavoriteListResponseSchema,
 )

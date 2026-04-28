@@ -163,6 +163,10 @@ class MovieModel(Base):
         cascade="all, delete-orphan",
     )
 
+    favorite_movies: Mapped[List["FavoriteMovieModel"]] = relationship(
+        "FavoriteMovieModel", back_populates="movie", cascade="all, delete-orphan"
+    )
+
     genres: Mapped[List[GenreModel]] = relationship(secondary="movies_genres")
     stars: Mapped[List[StarModel]] = relationship(secondary="movies_stars")
     directors: Mapped[List[DirectorModel]] = relationship(secondary="movies_directors")
@@ -287,3 +291,26 @@ class CommentReactionModel(Base):
             f"user_id: {self.user_id}, comment_id: {self.comment_id}, "
             f"value: {self.value})>"
         )
+
+
+class FavoriteMovieModel(Base):
+    __tablename__ = "favorite_movies"
+
+    id: Mapped[int] = mapped_column(unique=True, primary_key=True, autoincrement=True)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"))
+
+    user: Mapped["UserModel"] = relationship(
+        "UserModel", back_populates="favorite_movies"
+    )
+    movie: Mapped["MovieModel"] = relationship(
+        "MovieModel", back_populates="favorite_movies"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="unique_user_movie_favorite"),
+    )
+
+    def __repr__(self):
+        return f"<FavoriteMovieModel(id: {self.id}, user_id: {self.user_id}, movie_id: {self.movie_id},)>"

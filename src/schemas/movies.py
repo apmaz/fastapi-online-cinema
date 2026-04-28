@@ -204,13 +204,8 @@ class MovieDetailSchema(MovieBaseSchema):
     }
 
 
-class MovieListItemSchema(BaseModel):
+class MovieListItemSchema(MovieBaseSchema):
     id: int
-    name: str
-    year: int
-    description: str
-    votes: int
-    imdb: float
     stars: list[StarBaseSchema]
     directors: list[DirectorBaseSchema]
 
@@ -306,6 +301,24 @@ class CommentReactionDetailSchema(BaseModel):
     user_id: int
     comment_id: int
     value: str
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class FavoriteCreateResponseSchema(BaseModel):
+    id: int
+    movie_id: int
+    user_id: int
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class FavoriteListResponseSchema(BaseModel):
+    favorites: List[MovieListItemSchema]
 
     model_config = {
         "from_attributes": True,
