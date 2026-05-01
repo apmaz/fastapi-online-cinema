@@ -37,6 +37,12 @@ class GenreModel(Base):
     )
     name: Mapped[str] = mapped_column(VARCHAR(100), unique=True, nullable=False)
 
+    movies = relationship(
+        "MovieModel",
+        secondary="movies_genres",
+        back_populates="genres",
+    )
+
     def __repr__(self):
         return f"<GenreModel(id: {self.id}, name: {self.name})>"
 
@@ -66,6 +72,12 @@ class StarModel(Base):
         Integer, primary_key=True, autoincrement=True, nullable=False
     )
     name: Mapped[str] = mapped_column(VARCHAR(100), unique=True, nullable=False)
+
+    movies = relationship(
+        "MovieModel",
+        secondary="movies_stars",
+        back_populates="stars",
+    )
 
     def __repr__(self):
         return f"<StarModel(id: {self.id}, name: {self.name})>"
@@ -167,8 +179,12 @@ class MovieModel(Base):
         "FavoriteMovieModel", back_populates="movie", cascade="all, delete-orphan"
     )
 
-    genres: Mapped[List[GenreModel]] = relationship(secondary="movies_genres")
-    stars: Mapped[List[StarModel]] = relationship(secondary="movies_stars")
+    genres: Mapped[List[GenreModel]] = relationship(
+        "GenreModel", secondary="movies_genres", back_populates="movies"
+    )
+    stars: Mapped[List[StarModel]] = relationship(
+        "StarModel", secondary="movies_stars", back_populates="movies"
+    )
     directors: Mapped[List[DirectorModel]] = relationship(secondary="movies_directors")
 
     def __repr__(self):

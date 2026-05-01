@@ -41,18 +41,29 @@ class GenreUpdateResponseSchema(GenreBaseSchema):
 
 class GenreItemSchema(GenreBaseSchema):
     id: int
+    movies_count: int
 
     model_config = {"from_attributes": True}
 
 
 class GenreListResponseSchema(BaseModel):
-    genres: list[GenreItemSchema]
+    movies: list[GenreItemSchema]
 
     model_config = {"from_attributes": True}
 
 
-class GenreDetailSchema(GenreBaseSchema):
-    id: int
+class GenreDetailResponseSchema(BaseModel):
+    genre_id: int
+    genre_name: str
+    movies: List["MovieListItemSchema"]
+    prev_page: Optional[str]
+    next_page: Optional[str]
+    total_pages: int
+    total_items: int
+
+    model_config = {
+        "from_attributes": True,
+    }
 
 
 class StarBaseSchema(BaseModel):
@@ -91,18 +102,27 @@ class StarUpdateResponseSchema(StarBaseSchema):
 
 class StarItemSchema(StarBaseSchema):
     id: int
+    movies_count: int
 
     model_config = {"from_attributes": True}
 
 
 class StarListResponseSchema(BaseModel):
-    stars: list[StarItemSchema]
-
-    model_config = {"from_attributes": True}
+    movies: list["StarItemSchema"]
 
 
-class StarDetailSchema(StarBaseSchema):
-    id: int
+class StarDetailResponseSchema(BaseModel):
+    star_id: int
+    star_name: str
+    movies: List["MovieListItemSchema"]
+    prev_page: Optional[str]
+    next_page: Optional[str]
+    total_pages: int
+    total_items: int
+
+    model_config = {
+        "from_attributes": True,
+    }
 
 
 class DirectorBaseSchema(BaseModel):
@@ -208,6 +228,7 @@ class MovieListItemSchema(MovieBaseSchema):
     id: int
     stars: list[StarBaseSchema]
     directors: list[DirectorBaseSchema]
+    genres: list[GenreBaseSchema]
 
     model_config = {
         "from_attributes": True,
