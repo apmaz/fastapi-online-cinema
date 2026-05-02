@@ -109,6 +109,12 @@ class DirectorModel(Base):
     )
     name: Mapped[str] = mapped_column(VARCHAR(100), unique=True, nullable=False)
 
+    movies = relationship(
+        "MovieModel",
+        secondary="movies_directors",
+        back_populates="directors",
+    )
+
     def __repr__(self):
         return f"<DirectorModel(id: {self.id}, name: {self.name})>"
 
@@ -185,7 +191,9 @@ class MovieModel(Base):
     stars: Mapped[List[StarModel]] = relationship(
         "StarModel", secondary="movies_stars", back_populates="movies"
     )
-    directors: Mapped[List[DirectorModel]] = relationship(secondary="movies_directors")
+    directors: Mapped[List[DirectorModel]] = relationship(
+        "DirectorModel", secondary="movies_directors", back_populates="movies"
+    )
 
     def __repr__(self):
         return f"<MovieModel(id: {self.id}, name: {self.name}, year: {self.year})>"

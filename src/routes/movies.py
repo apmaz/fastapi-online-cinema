@@ -23,10 +23,18 @@ from src.models.movies import (
     FavoriteMovieModel,
     MoviesGenresModel,
     MoviesStarModel,
+    MoviesDirectorsModel,
 )
 
 from src.database.session_sqlite import get_sqlite_db as get_db
 from src.schemas import (
+    DirectorCreateResponseSchema,
+    DirectorCreateRequestSchema,
+    DirectorUpdateRequestSchema,
+    DirectorUpdateResponseSchema,
+    DirectorListResponseSchema,
+    DirectorDetailResponseSchema,
+    DirectorItemSchema,
     GenreCreateRequestSchema,
     GenreCreateResponseSchema,
     GenreUpdateRequestSchema,
@@ -61,6 +69,521 @@ settings = get_settings()
 
 router = APIRouter()
 oauth2_scheme = HTTPBearer()
+
+
+@router.post(
+    "/directors/",
+    response_model=DirectorCreateResponseSchema,
+    summary="Creates a new director",
+    description="Creates a new director in the database.",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Conflict - Director with this name already exists.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Director with this name already exists."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred during director creation.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during director creation."}
+                }
+            },
+        },
+    },
+)
+async def create_director(
+    director_data: DirectorCreateRequestSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> DirectorCreateResponseSchema:
+    """
+    Endpoint for director creation.
+
+    Creation a new director.
+    If a director with the same name already exists, an HTTP 409 error is returned.
+    In case of any unexpected issues during the creation process, an HTTP 500 error is returned.
+
+    Args:
+        director_data (DirectorCreateRequestSchema) Contains the director name.
+        current_user: (UserModel) Get current_user.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        DirectorCreateResponseSchema: The newly created director's details.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 409 Conflict if a director with the same name exists.
+            - 500 Internal Server Error if an error occurs during director creation.
+    """
+    stmt = select(DirectorModel).where(DirectorModel.name == director_data.name)
+    result = await db.execute(stmt)
+    director = result.scalars().one_or_none()
+    if director:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Director with the received name already exists.",
+        )
+
+    try:
+        new_director = DirectorModel(name=director_data.name)
+        db.add(new_director)
+        await db.commit()
+        await db.refresh(new_director)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during director creation.",
+        ) from e
+
+    return DirectorCreateResponseSchema.model_validate(new_director)
+
+
+@router.patch(
+    "/directors/{director_id}/",
+    response_model=DirectorUpdateResponseSchema,
+    summary="Updates a director",
+    description="Updates an existing director by ID.",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        404: {
+            "description": "Not Found - Director with the received ID not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Director with the received ID not found."}
+                }
+            },
+        },
+        409: {
+            "description": "Conflict - Genre with received name already exists.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Genre with received name already exists."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred during director updating.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during director updating."}
+                }
+            },
+        },
+    },
+)
+async def update_director(
+    director_id: int,
+    director_data: DirectorUpdateRequestSchema,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> DirectorUpdateResponseSchema:
+    """
+    Endpoint for director updating.
+
+    Updating an existing director.
+    If a director with the received ID not found, an HTTP 404 error is returned.
+    If the director name already exists, a 409 Conflict error is returned.
+    In case of any unexpected issues during the updating process, an HTTP 500 error is returned.
+
+    Args:
+        director_id (int) The unique identifier of the director.
+        director_data (DirectorUpdateRequestSchema) Contains the director name.
+        current_user: (UserModel) Get current_user.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        DirectorUpdateResponseSchema: The updated director's details.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 404 Not found if a director with the received ID not found.
+            - 409 Conflict if a director with this name already exists.
+            - 500 Internal Server Error if an error occurs during director updating.
+    """
+    stmt = select(DirectorModel).where(DirectorModel.id == director_id)
+    result = await db.execute(stmt)
+    director = result.scalars().one_or_none()
+    if not director:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Director with the received ID not found.",
+        )
+
+    stmt = select(DirectorModel).where(DirectorModel.name == director_data.name)
+    result = await db.execute(stmt)
+    db_director = result.scalars().one_or_none()
+
+    if db_director and db_director.id != director_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Director with the received name already exists.",
+        )
+
+    try:
+        if director_data.name is not None:
+            director.name = director_data.name
+
+        await db.commit()
+        await db.refresh(director)
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during director updating.",
+        ) from e
+
+    return DirectorUpdateResponseSchema.model_validate(director)
+
+
+@router.get(
+    "/directors/",
+    response_model=DirectorListResponseSchema,
+    summary="Get a list of directors with the count of the movies that belong to it",
+    description="Returns a list of directors with the count of the movies that belong to it.",
+)
+async def get_directors_list(
+    db: AsyncSession = Depends(get_db),
+) -> DirectorListResponseSchema:
+    """
+    Endpoint for retrieving a list of directors with the count of the movies that belong to it.
+
+    Returns a list of directors with the count of the movies that belong to it.
+    If no directors exist, an empty list is returned.
+
+    Args:
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        DirectorListResponseSchema: a list of directors with the count of the movies or empty list
+        if no directors exist.
+    """
+    stmt = (
+        select(
+            DirectorModel.id,
+            DirectorModel.name,
+            func.count(MovieModel.id).label("movies_count"),
+        )
+        .select_from(DirectorModel)
+        .outerjoin(
+            MoviesDirectorsModel, DirectorModel.id == MoviesDirectorsModel.c.director_id
+        )
+        .outerjoin(MovieModel, MovieModel.id == MoviesDirectorsModel.c.movie_id)
+        .group_by(DirectorModel.id)
+    )
+
+    result = await db.execute(stmt)
+    rows = result.all()
+
+    response = [
+        DirectorItemSchema(id=row.id, name=row.name, movies_count=row.movies_count)
+        for row in rows
+    ]
+
+    return DirectorListResponseSchema(movies=response)
+
+
+@router.get(
+    "/directors/{director_id}/",
+    response_model=DirectorDetailResponseSchema,
+    summary="Get detailed information about a director by ID, with a paginated list of movies that belong to it"
+    "with the ability to search by name, description, actor, director, filter by year and IMDb "
+    "and sort by price, year, votes",
+    description="This endpoint retrieves detailed information about a director by ID, along with "
+    "a paginated list of movies. It supports searching by name, description, actor, "
+    "and director, as well as filtering by year and IMDb rating, and sorting by price, "
+    "year, and votes. Clients can specify the page number and the number of items per page"
+    " using the 'per_page' parameter. The response includes detailed information "
+    "about the genre and the movies that belong to it, as well as the total number of pages "
+    "and items, along with links to the previous and next pages if applicable.",
+    responses={
+        400: {
+            "description": "Bad Request - Invalid 'sort_by' value.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "Invalid 'sort_by' value. "
+                        "Please enter one of correct value (price, year, votes)."
+                    }
+                }
+            },
+        },
+        404: {
+            "description": "Not Found - Director with the given ID was not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Director with the given ID was not found."}
+                }
+            },
+        },
+    },
+)
+async def get_director_by_id(
+    director_id: int,
+    page: int = Query(1, ge=1, description="Page number (1-based index)"),
+    per_page: int = Query(10, ge=1, le=20, description="Number of items per page"),
+    name: str | None = Query(default=None, description="Search by movie name."),
+    description: str | None = Query(
+        default=None, description="Search by description movie."
+    ),
+    actor: str | None = Query(default=None, description="Search by actors."),
+    director: str | None = Query(default=None, description="Search by director."),
+    year: int | None = Query(default=None, description="Filter by year."),
+    imdb: float | None = Query(default=None, description="Filter by IMDb."),
+    sort_by: str | None = Query(
+        default=None, description="Sort by price, year and votes fields."
+    ),
+    db: AsyncSession = Depends(get_db),
+) -> DirectorDetailResponseSchema:
+    """
+    Retrieves detailed information about a director by ID, with a paginated list of movies
+    that belong to it with the ability to search by name, description, actor, director,
+    filter by year and IMDb and sort by price, year, votes.
+
+    This function retrieves detailed information about a director, with a paginated list of movies
+    that belong to it with the ability to search by name, description, actor, director, filter
+    by year and IMDb and sort by price, year, votes, allowing the client to specify the page number
+    and the number of items per page. It calculates the total pages and provides links to the
+    previous and next pages when applicable.
+
+    Args:
+        director_id (int) The unique identifier of the director.
+        page (int) The page number to retrieve (1-based index, must be >= 1).
+        per_page (int) The number of items to display per page (must be between 1 and 20).
+        name (str) The name of the movie.
+        description (str) The description of the movie.
+        actor (str) The actor of the movie.
+        director (str) The director of the movie.
+        year (int) Release year of the movie.
+        imdb (float) The imdb score of the movie.
+        sort_by (str) The field for sorting by price, year, votes.
+        db (AsyncSession): The asynchronous database session.
+
+    Return:
+        DirectorDetailResponseSchema: response detailed information about a director by ID,
+        with a paginated list of movies that belong to it.
+
+    Raises:
+        HTTPException:
+            - 400 Invalid input error if invalid input 'sort_by' value.
+            - 404 Not Found - Director with the given ID was not found.
+    """
+    stmt = select(DirectorModel).where(DirectorModel.id == director_id)
+    result = await db.execute(stmt)
+    db_director = result.scalars().first()
+
+    if not db_director:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Director with the given ID was not found.",
+        )
+
+    offset = (page - 1) * per_page
+    filter_condition = []
+
+    if name:
+        filter_condition.append(MovieModel.name.ilike(f"%{name}%"))
+
+    if description:
+        filter_condition.append(MovieModel.description.ilike(f"%{description}%"))
+
+    if actor:
+        filter_condition.append(
+            MovieModel.stars.any(StarModel.name.ilike(f"%{actor}%"))
+        )
+
+    if director:
+        filter_condition.append(
+            MovieModel.directors.any(DirectorModel.name.ilike(f"%{director}%"))
+        )
+
+    if year:
+        filter_condition.append(MovieModel.year == year)
+
+    if imdb:
+        filter_condition.append(MovieModel.imdb >= imdb)
+
+    count_stmt = select(func.count(MovieModel.id)).where(
+        MovieModel.directors.any(DirectorModel.id == director_id)
+    )
+
+    if filter_condition:
+        count_stmt = count_stmt.where(*filter_condition)
+
+    total_items = (await db.execute(count_stmt)).scalar() or 0
+    allow_sort_field = ("price", "year", "votes")
+
+    if sort_by:
+        if sort_by not in allow_sort_field:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                detail="Invalid 'sort_by' value. "
+                "Please enter one of correct value (price, year, votes).",
+            )
+        order_by = MovieModel.default_order_by(attr=sort_by, order_by="asc")
+    else:
+        order_by = MovieModel.default_order_by(attr="id", order_by="asc")
+
+    stmt = select(MovieModel)
+    if order_by:
+        stmt = stmt.order_by(*order_by)
+
+    if filter_condition:
+        stmt = stmt.where(*filter_condition)
+
+    stmt = stmt.options(
+        selectinload(MovieModel.stars),
+        selectinload(MovieModel.directors),
+        selectinload(MovieModel.genres),
+    ).where(MovieModel.directors.any(DirectorModel.id == director_id))
+
+    stmt = stmt.offset(offset).limit(per_page)
+    movies = (await db.execute(stmt)).scalars().unique().all()
+
+    movie_list = [MovieListItemSchema.model_validate(movie) for movie in movies]
+    total_pages = (total_items + per_page - 1) // per_page
+    response = DirectorDetailResponseSchema(
+        director_id=db_director.id,
+        director_name=db_director.name,
+        movies=movie_list,
+        prev_page=(
+            f"/cinema/directors/{director_id}/?page={page - 1}&per_page={per_page}"
+            if page > 1
+            else None
+        ),
+        next_page=(
+            f"/cinema/directors/{director_id}/?page={page + 1}&per_page={per_page}"
+            if page < total_pages
+            else None
+        ),
+        total_pages=total_pages,
+        total_items=total_items,
+    )
+
+    return response
+
+
+@router.delete(
+    "/directors/{director_id}/",
+    summary="Delete a director by ID",
+    description=(
+        "Delete a director from the database by ID. "
+        "If the director exists, it will be deleted."
+    ),
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        404: {
+            "description": "Not Found - Director with the received id not found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Director with the given ID was not found."}
+                }
+            },
+        },
+    },
+    status_code=204,
+)
+async def delete_director_by_id(
+    director_id: int,
+    current_user: UserModel = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """
+    Delete a director by ID.
+
+    This function deletes a director by ID.
+    If the director does not exist, a 404 error is raised.
+
+    Args:
+        director_id (int) The unique identifier of the director.
+        current_user: (UserModel) Get current_user.
+        db (AsyncSession): The asynchronous database session.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 404 Not found if a director with the received ID not found.
+    """
+    stmt = select(DirectorModel).where(DirectorModel.id == director_id)
+    result = await db.execute(stmt)
+    director = result.scalars().one_or_none()
+    if not director:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Director with the given ID was not found.",
+        )
+
+    await db.delete(director)
+    await db.commit()
 
 
 @router.post(

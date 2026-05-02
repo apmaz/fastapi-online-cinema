@@ -5,6 +5,67 @@ from typing import Optional, List
 from pydantic import BaseModel, Field, field_validator
 
 
+class DirectorBaseSchema(BaseModel):
+    name: str
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class DirectorCreateRequestSchema(DirectorBaseSchema):
+    pass
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.title()
+
+
+class DirectorCreateResponseSchema(DirectorBaseSchema):
+    id: int
+
+
+class DirectorUpdateRequestSchema(BaseModel):
+    name: Optional[str] = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.title()
+
+
+class DirectorUpdateResponseSchema(DirectorBaseSchema):
+    id: int
+
+
+class DirectorItemSchema(DirectorBaseSchema):
+    id: int
+    movies_count: int
+
+    model_config = {"from_attributes": True}
+
+
+class DirectorListResponseSchema(BaseModel):
+    movies: list[DirectorItemSchema]
+
+    model_config = {"from_attributes": True}
+
+
+class DirectorDetailResponseSchema(BaseModel):
+    director_id: int
+    director_name: str
+    movies: List["MovieListItemSchema"]
+    prev_page: Optional[str]
+    next_page: Optional[str]
+    total_pages: int
+    total_items: int
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
 class GenreBaseSchema(BaseModel):
     name: str
 
@@ -19,7 +80,7 @@ class GenreCreateRequestSchema(GenreBaseSchema):
     @field_validator("name", mode="before")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        return value.capitalize()
+        return value.title()
 
 
 class GenreCreateResponseSchema(GenreBaseSchema):
@@ -32,7 +93,7 @@ class GenreUpdateRequestSchema(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        return value.capitalize()
+        return value.title()
 
 
 class GenreUpdateResponseSchema(GenreBaseSchema):
@@ -80,7 +141,7 @@ class StarCreateRequestSchema(StarBaseSchema):
     @field_validator("name", mode="before")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        return value.capitalize()
+        return value.title()
 
 
 class StarCreateResponseSchema(StarBaseSchema):
@@ -93,7 +154,7 @@ class StarUpdateRequestSchema(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        return value.capitalize()
+        return value.title()
 
 
 class StarUpdateResponseSchema(StarBaseSchema):

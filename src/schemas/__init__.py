@@ -12,6 +12,13 @@ from src.schemas.accounts import (
     PasswordResetCompleteRequestSchema,
 )
 from src.schemas.movies import (
+    DirectorCreateResponseSchema,
+    DirectorCreateRequestSchema,
+    DirectorUpdateRequestSchema,
+    DirectorUpdateResponseSchema,
+    DirectorListResponseSchema,
+    DirectorDetailResponseSchema,
+    DirectorItemSchema,
     GenreCreateRequestSchema,
     GenreCreateResponseSchema,
     GenreUpdateRequestSchema,
