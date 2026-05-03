@@ -2086,8 +2086,15 @@ async def get_movie_by_id(
     result = await db.execute(count_dislike_stmt)
     dislike_reaction = result.scalar_one()
 
+    avg_rating_stmt = select(func.avg(RatingMovieModel.rating)).where(
+        RatingMovieModel.movie_id == movie_id
+    )
+    result = await db.execute(avg_rating_stmt)
+    average_rating = result.scalar_one()
+
     movie.like_reaction = like_reaction
     movie.dislike_reaction = dislike_reaction
+    movie.average_rating = int(average_rating)
 
     return MovieDetailSchema.model_validate(movie)
 

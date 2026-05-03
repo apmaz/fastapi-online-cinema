@@ -275,6 +275,7 @@ class MovieDetailSchema(MovieBaseSchema):
     id: int
     like_reaction: int = Field(default=0)
     dislike_reaction: int = Field(default=0)
+    average_rating: int = Field(default=0)
     certification: CertificationBaseSchema
     genres: list[GenreBaseSchema]
     stars: list[StarBaseSchema]
