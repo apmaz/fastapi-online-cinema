@@ -898,7 +898,7 @@ async def get_genre_by_id(
         default=None, description="Sort by price, year and votes fields."
     ),
     db: AsyncSession = Depends(get_db),
-):
+) -> GenreDetailResponseSchema:
     """
     Retrieves detailed information about a genre by ID, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director,
@@ -1397,7 +1397,7 @@ async def get_star_by_id(
         default=None, description="Sort by price, year and votes fields."
     ),
     db: AsyncSession = Depends(get_db),
-):
+) -> StarDetailResponseSchema:
     """
     Retrieves detailed information about a star by ID, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director,
@@ -1823,7 +1823,7 @@ async def update_movie(
     movie_data: MovieUpdateSchema,
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Update a specific movie by its ID.
 
@@ -2143,7 +2143,7 @@ async def delete_movie_by_id(
     movie_id: int,
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> None:
     """
     Delete a specific movie by its ID.
 
@@ -2232,7 +2232,7 @@ async def create_movie_reaction(
     reaction_value: ReactionEnum,
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> MovieReactionDetailSchema | MessageSchema:
     """
     Create or update or delete a reaction for movie.
 
@@ -2653,7 +2653,7 @@ async def delete_comment_by_id(
     comment_id: int,
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> None:
     """
     Delete a comment by ID.
 
@@ -2709,7 +2709,7 @@ async def get_movie_comments_list(
     page: int = Query(1, ge=1, description="Page number (1-based index)"),
     per_page: int = Query(10, ge=1, le=20, description="Number of items per page"),
     db: AsyncSession = Depends(get_db),
-):
+) -> CommentListResponseSchema:
     """
     Get a paginated list of comments for a movie by ID
 
@@ -2840,7 +2840,7 @@ async def create_comment_reaction(
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
-):
+) -> CommentReactionDetailSchema | MessageSchema:
     """
     Create or update or delete a reaction for comment.
 
@@ -3099,7 +3099,7 @@ async def get_favorites(
     ),
     db: AsyncSession = Depends(get_db),
     current_user: UserModel = Depends(get_current_user),
-):
+) -> FavoriteListResponseSchema:
     """
     Fetch a paginated list of movies from the database (asynchronously)
     with the ability to search by name, description, actor, director,
@@ -3267,7 +3267,7 @@ async def get_favorite_movie(
     movie_id: int,
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> MovieDetailSchema:
     """
     Get a movie from the current user's favorite list by ID"
 
@@ -3374,7 +3374,7 @@ async def delete_movie_favorite(
     movie_id: int,
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> None:
     """
     Delete a favorite movie from the favorite list by ID.
 
@@ -3533,6 +3533,7 @@ async def create_movie_rating(
 
 @router.patch(
     "/movies/{movie_id}/rating/",
+    response_model=RatingUpdateResponseSchema,
     summary="Update a rating for a movie by ID",
     description="Update a rating for a movie by ID on a 10-point scale",
     responses={
@@ -3663,28 +3664,11 @@ async def update_movie_rating(
     },
     status_code=status.HTTP_204_NO_CONTENT,
 )
-@router.delete(
-    "/movies/{movie_id}/rating/",
-    summary="Delete a rating for a movie",
-    description="Delete the current user's rating for a movie",
-    responses={
-        401: {
-            "description": "Unauthorized - Token issues or user not found",
-        },
-        404: {
-            "description": "Rating not found.",
-            "content": {
-                "application/json": {"example": {"detail": "Rating not found."}},
-            },
-        },
-    },
-    status_code=status.HTTP_204_NO_CONTENT,
-)
 async def delete_movie_rating(
     movie_id: int,
     current_user: UserModel = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> None:
     """
     Delete a rating for a movie.
 
