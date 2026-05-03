@@ -49,4 +49,8 @@ from src.schemas.movies import (
     CommentReactionDetailSchema,
     FavoriteCreateResponseSchema,
     FavoriteListResponseSchema,
+    RatingCreateRequestSchema,
+    RatingCreateResponseSchema,
+    RatingUpdateRequestSchema,
+    RatingUpdateResponseSchema,
 )

@@ -195,6 +195,8 @@ class MovieModel(Base):
         "DirectorModel", secondary="movies_directors", back_populates="movies"
     )
 
+    movie_ratings = relationship("RatingMovieModel", back_populates="movie")
+
     def __repr__(self):
         return f"<MovieModel(id: {self.id}, name: {self.name}, year: {self.year})>"
 
@@ -338,3 +340,32 @@ class FavoriteMovieModel(Base):
 
     def __repr__(self):
         return f"<FavoriteMovieModel(id: {self.id}, user_id: {self.user_id}, movie_id: {self.movie_id},)>"
+
+
+class RatingMovieModel(Base):
+    __tablename__ = "movie_ratings"
+
+    id: Mapped[int] = mapped_column(unique=True, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"))
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    movie: Mapped["MovieModel"] = relationship(
+        "MovieModel", back_populates="movie_ratings"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="unique_user_movie_rating"),
+    )
+
+    def __repr__(self):
+        return f"<RatingMovieModel(id: {self.id}, user_id: {self.user_id}, movie_id: {self.movie_id}, rating: {self.rating})>"
