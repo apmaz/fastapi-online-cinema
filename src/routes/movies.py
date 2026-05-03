@@ -1985,7 +1985,7 @@ async def get_movie_list(
     if order_by:
         stmt = stmt.order_by(*order_by)
 
-    if filter_condition is not None:
+    if filter_condition:
         stmt = stmt.where(*filter_condition)
 
     stmt = stmt.options(
@@ -3042,12 +3042,12 @@ async def add_movie_favorite(
 @router.get(
     "/me/favorites/",
     response_model=FavoriteListResponseSchema,
-    summary="Get a list of favorite movies with the ability to search by name, "
-    "description, actor, director, filter by year and IMDb "
-    "and sort by price, year, votes",
-    description="This endpoint retrieves a list of favorite movies from the database with "
+    summary="Get a paginated list of favorite movies",
+    description="This endpoint retrieves a paginated list of favorite movies from the database with "
     "the ability to search by name, description, actor, director and filter by year and IMDb "
-    "and sort by price, year, votes.",
+    "and sort by price, year, votes. Clients can specify the `page` number and the number "
+    "of items per page using `per_page`. The response includes details about the movies, "
+    "total pages, and total items, along with links to the previous and next pages if applicable.",
     responses={
         400: {
             "description": "Invalid input 'sort_by' value.",
@@ -3084,6 +3084,8 @@ async def add_movie_favorite(
     },
 )
 async def get_favorites(
+    page: int = Query(1, ge=1, description="Page number (1-based index)"),
+    per_page: int = Query(10, ge=1, le=20, description="Number of items per page"),
     name: str | None = Query(default=None, description="Search by movie name."),
     description: str | None = Query(
         default=None, description="Search by description movie."
@@ -3099,14 +3101,18 @@ async def get_favorites(
     current_user: UserModel = Depends(get_current_user),
 ):
     """
-    Fetch a list of movies from the database (asynchronously)
+    Fetch a paginated list of movies from the database (asynchronously)
     with the ability to search by name, description, actor, director,
     filter by year and IMDb and sort by price, year, votes.
 
-    This function retrieves a list of movies with the ability to search by name,
-    description, actor, director, filter by year and IMDb and sort by price, year, votes.
+    This function retrieves a paginated list of movies with the ability to search by name,
+    description, actor, director, filter by year and IMDb and sort by price, year, votes,
+    allowing the client to specify the page number and the number of items per page.
+    It calculates the total pages and provides links to the previous and next pages when applicable.
 
     Args:
+        page (int) The page number to retrieve (1-based index, must be >= 1).
+        per_page (int) The number of items to display per page (must be between 1 and 20).
         name (str) The name of the movie.
         description (str) The description of the movie.
         actor (str) The actor of the movie.
@@ -3118,13 +3124,14 @@ async def get_favorites(
         current_user (UserModel): get current user.
 
     Return:
-        MovieLisFavoriteListResponseSchema: a list of movies.
+        FavoriteListResponseSchema: a list of movies.
 
     Raises:
         HTTPException:
             - 400 Invalid input error if invalid input 'sort_by' value.
             - 401 Unauthorized if token has expired or invalid or user does not exist.
     """
+    offset = (page - 1) * per_page
     filter_condition = []
 
     if name:
@@ -3149,14 +3156,16 @@ async def get_favorites(
     if imdb:
         filter_condition.append(MovieModel.imdb >= imdb)
 
-    stmt = (
-        select(MovieModel)
-        .join(MovieModel.favorite_movies)
+    count_stmt = (
+        select(func.count(MovieModel.id))
+        .join(FavoriteMovieModel, FavoriteMovieModel.movie_id == MovieModel.id)
         .where(FavoriteMovieModel.user_id == current_user.id)
     )
 
     if filter_condition:
-        stmt = stmt.where(*filter_condition)
+        count_stmt = count_stmt.where(*filter_condition)
+
+    total_items = (await db.execute(count_stmt)).scalar() or 0
 
     allow_sort_field = (
         "price",
@@ -3175,20 +3184,44 @@ async def get_favorites(
     else:
         order_by = MovieModel.default_order_by(attr="id", order_by="asc")
 
+    stmt = (
+        select(MovieModel)
+        .join(FavoriteMovieModel, FavoriteMovieModel.movie_id == MovieModel.id)
+        .where(FavoriteMovieModel.user_id == current_user.id)
+    )
+
     if order_by:
         stmt = stmt.order_by(*order_by)
+
+    if filter_condition:
+        stmt = stmt.where(*filter_condition)
 
     stmt = stmt.options(
         selectinload(MovieModel.stars),
         selectinload(MovieModel.directors),
+        selectinload(MovieModel.genres),
+    )
+    stmt = stmt.offset(offset).limit(per_page)
+    movies = (await db.execute(stmt)).scalars().unique().all()
+    movie_list = [MovieListItemSchema.model_validate(movie) for movie in movies]
+    total_pages = (total_items + per_page - 1) // per_page
+    response = FavoriteListResponseSchema(
+        favorites=movie_list,
+        prev_page=(
+            f"/cinema/me/favorites/?page={page - 1}&per_page={per_page}"
+            if page > 1
+            else None
+        ),
+        next_page=(
+            f"/cinema/me/favorites/?page={page + 1}&per_page={per_page}"
+            if page < total_pages
+            else None
+        ),
+        total_pages=total_pages,
+        total_items=total_items,
     )
 
-    result = await db.execute(stmt)
-    movies = result.scalars().unique()
-
-    movie_list = [MovieListItemSchema.model_validate(movie) for movie in movies]
-
-    return FavoriteListResponseSchema(favorites=movie_list)
+    return response
 
 
 @router.get(
