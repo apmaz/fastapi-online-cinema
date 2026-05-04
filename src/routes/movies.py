@@ -21,9 +21,9 @@ from src.models.movies import (
     CommentModel,
     CommentReactionModel,
     FavoriteMovieModel,
-    MoviesGenresModel,
-    MoviesStarModel,
-    MoviesDirectorsModel,
+    movie_genres,
+    movie_stars,
+    movie_directors,
     RatingMovieModel,
 )
 
@@ -319,10 +319,8 @@ async def get_directors_list(
             func.count(MovieModel.id).label("movies_count"),
         )
         .select_from(DirectorModel)
-        .outerjoin(
-            MoviesDirectorsModel, DirectorModel.id == MoviesDirectorsModel.c.director_id
-        )
-        .outerjoin(MovieModel, MovieModel.id == MoviesDirectorsModel.c.movie_id)
+        .outerjoin(movie_directors, DirectorModel.id == movie_directors.c.director_id)
+        .outerjoin(MovieModel, MovieModel.id == movie_directors.c.movie_id)
         .group_by(DirectorModel.id)
     )
 
@@ -831,8 +829,8 @@ async def get_genre_list(db: AsyncSession = Depends(get_db)) -> GenreListRespons
             func.count(MovieModel.id).label("movies_count"),
         )
         .select_from(GenreModel)
-        .outerjoin(MoviesGenresModel, GenreModel.id == MoviesGenresModel.c.genre_id)
-        .outerjoin(MovieModel, MovieModel.id == MoviesGenresModel.c.movie_id)
+        .outerjoin(movie_genres, GenreModel.id == movie_genres.c.genre_id)
+        .outerjoin(MovieModel, MovieModel.id == movie_genres.c.movie_id)
         .group_by(GenreModel.id)
     )
 
@@ -1341,8 +1339,8 @@ async def get_stars_list(db: AsyncSession = Depends(get_db)) -> StarListResponse
             func.count(MovieModel.id).label("movies_count"),
         )
         .select_from(StarModel)
-        .outerjoin(MoviesStarModel, StarModel.id == MoviesStarModel.c.star_id)
-        .outerjoin(MovieModel, MovieModel.id == MoviesStarModel.c.movie_id)
+        .outerjoin(movie_stars, StarModel.id == movie_stars.c.star_id)
+        .outerjoin(MovieModel, MovieModel.id == movie_stars.c.movie_id)
         .group_by(StarModel.id)
     )
 

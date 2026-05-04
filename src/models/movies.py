@@ -39,7 +39,7 @@ class GenreModel(Base):
 
     movies = relationship(
         "MovieModel",
-        secondary="movies_genres",
+        secondary="movie_genres",
         back_populates="genres",
     )
 
@@ -47,8 +47,8 @@ class GenreModel(Base):
         return f"<GenreModel(id: {self.id}, name: {self.name})>"
 
 
-MoviesGenresModel = Table(
-    "movies_genres",
+movie_genres = Table(
+    "movie_genres",
     Base.metadata,
     Column(
         "movie_id",
@@ -75,7 +75,7 @@ class StarModel(Base):
 
     movies = relationship(
         "MovieModel",
-        secondary="movies_stars",
+        secondary="movie_stars",
         back_populates="stars",
     )
 
@@ -83,8 +83,8 @@ class StarModel(Base):
         return f"<StarModel(id: {self.id}, name: {self.name})>"
 
 
-MoviesStarModel = Table(
-    "movies_stars",
+movie_stars = Table(
+    "movie_stars",
     Base.metadata,
     Column(
         "movie_id",
@@ -111,7 +111,7 @@ class DirectorModel(Base):
 
     movies = relationship(
         "MovieModel",
-        secondary="movies_directors",
+        secondary="movie_directors",
         back_populates="directors",
     )
 
@@ -119,8 +119,8 @@ class DirectorModel(Base):
         return f"<DirectorModel(id: {self.id}, name: {self.name})>"
 
 
-MoviesDirectorsModel = Table(
-    "movies_directors",
+movie_directors = Table(
+    "movie_directors",
     Base.metadata,
     Column(
         "movie_id",
@@ -186,13 +186,13 @@ class MovieModel(Base):
     )
 
     genres: Mapped[List[GenreModel]] = relationship(
-        "GenreModel", secondary="movies_genres", back_populates="movies"
+        "GenreModel", secondary="movie_genres", back_populates="movies"
     )
     stars: Mapped[List[StarModel]] = relationship(
-        "StarModel", secondary="movies_stars", back_populates="movies"
+        "StarModel", secondary="movie_stars", back_populates="movies"
     )
     directors: Mapped[List[DirectorModel]] = relationship(
-        "DirectorModel", secondary="movies_directors", back_populates="movies"
+        "DirectorModel", secondary="movie_directors", back_populates="movies"
     )
 
     movie_ratings = relationship("RatingMovieModel", back_populates="movie")
