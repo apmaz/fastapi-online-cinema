@@ -45,10 +45,12 @@ async def get_current_user(
     return existing_user
 
 
-def require_role(required_roles: list[UserGroupEnum]):
+def require_role(*required_roles: UserGroupEnum):
     async def role_checker(user: UserModel = Depends(get_current_user)):
         if user.group.name not in required_roles:
-            raise HTTPException(status_code=403, detail="Forbidden")
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, detail="Not enough permissions"
+            )
         return user
 
     return role_checker
