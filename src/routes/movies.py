@@ -8,7 +8,7 @@ from starlette import status
 
 from config import get_accounts_email_notificator, get_settings
 from notifications import EmailSenderInterface
-from src.celery.dependency_celery import get_current_user
+from security.permissions import ModeratorOrAdmin, AnyAuthenticatedUser
 from src.models import UserModel
 from src.models.movies import (
     GenreModel,
@@ -81,7 +81,6 @@ oauth2_scheme = HTTPBearer()
     response_model=DirectorCreateResponseSchema,
     summary="Creates a new director",
     description="Creates a new director in the database.",
-    status_code=status.HTTP_201_CREATED,
     responses={
         401: {
             "description": "Unauthorized - Token issues or user not found",
@@ -104,11 +103,19 @@ oauth2_scheme = HTTPBearer()
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         409: {
             "description": "Conflict - Director with this name already exists.",
             "content": {
                 "application/json": {
-                    "example": {"detail": "Director with this name already exists."}
+                    "example": {
+                        "detail": "Director with the received name already exists."
+                    }
                 }
             },
         },
@@ -124,11 +131,13 @@ oauth2_scheme = HTTPBearer()
 )
 async def create_director(
     director_data: DirectorCreateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> DirectorCreateResponseSchema:
     """
-    Endpoint for director creation.
+    Create a new director.
+
+    Only users with moderator or admin privileges can perform this action.
 
     Creation a new director.
     If a director with the same name already exists, an HTTP 409 error is returned.
@@ -136,7 +145,7 @@ async def create_director(
 
     Args:
         director_data (DirectorCreateRequestSchema) Contains the director name.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -145,6 +154,7 @@ async def create_director(
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 409 Conflict if a director with the same name exists.
             - 500 Internal Server Error if an error occurs during director creation.
     """
@@ -199,6 +209,12 @@ async def create_director(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Director with the received ID not found.",
             "content": {
@@ -228,11 +244,13 @@ async def create_director(
 async def update_director(
     director_id: int,
     director_data: DirectorUpdateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> DirectorUpdateResponseSchema:
     """
-    Endpoint for director updating.
+    Update a director.
+
+    Only users with moderator or admin privileges can perform this action.
 
     Updating an existing director.
     If a director with the received ID not found, an HTTP 404 error is returned.
@@ -240,9 +258,9 @@ async def update_director(
     In case of any unexpected issues during the updating process, an HTTP 500 error is returned.
 
     Args:
-        director_id (int) The unique identifier of the director.
-        director_data (DirectorUpdateRequestSchema) Contains the director name.
-        current_user: (UserModel) Get current_user.
+        director_id (int): The unique identifier of the director.
+        director_data (DirectorUpdateRequestSchema): Contains the director name.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -251,6 +269,7 @@ async def update_director(
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found if a director with the received ID not found.
             - 409 Conflict if a director with this name already exists.
             - 500 Internal Server Error if an error occurs during director updating.
@@ -295,22 +314,61 @@ async def update_director(
     response_model=DirectorListResponseSchema,
     summary="Get a list of directors with the count of the movies that belong to it",
     description="Returns a list of directors with the count of the movies that belong to it.",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
+    },
 )
 async def get_directors_list(
     db: AsyncSession = Depends(get_db),
+    current_user: UserModel = AnyAuthenticatedUser,
 ) -> DirectorListResponseSchema:
     """
     Endpoint for retrieving a list of directors with the count of the movies that belong to it.
+
+    Only authenticated users can perform this action.
 
     Returns a list of directors with the count of the movies that belong to it.
     If no directors exist, an empty list is returned.
 
     Args:
         db (AsyncSession): The asynchronous database session.
+        current_user (UserModel): Authenticated user with required permissions.
+
 
     Returns:
         DirectorListResponseSchema: a list of directors with the count of the movies or empty list
         if no directors exist.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
     """
     stmt = (
         select(
@@ -360,6 +418,33 @@ async def get_directors_list(
                 }
             },
         },
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Director with the given ID was not found.",
             "content": {
@@ -385,12 +470,15 @@ async def get_director_by_id(
     sort_by: str | None = Query(
         default=None, description="Sort by price, year and votes fields."
     ),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> DirectorDetailResponseSchema:
     """
     Retrieves detailed information about a director by ID, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director,
     filter by year and IMDb and sort by price, year, votes.
+
+    Only authenticated users can perform this action.
 
     This function retrieves detailed information about a director, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director, filter
@@ -409,6 +497,7 @@ async def get_director_by_id(
         year (int) Release year of the movie.
         imdb (float) The imdb score of the movie.
         sort_by (str) The field for sorting by price, year, votes.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -418,6 +507,8 @@ async def get_director_by_id(
     Raises:
         HTTPException:
             - 400 Invalid input error if invalid input 'sort_by' value.
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not Found - Director with the given ID was not found.
     """
     stmt = select(DirectorModel).where(DirectorModel.id == director_id)
@@ -544,6 +635,12 @@ async def get_director_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Director with the received id not found.",
             "content": {
@@ -557,23 +654,26 @@ async def get_director_by_id(
 )
 async def delete_director_by_id(
     director_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """
     Delete a director by ID.
+
+    Only users with moderator or admin privileges can perform this action.
 
     This function deletes a director by ID.
     If the director does not exist, a 404 error is raised.
 
     Args:
         director_id (int) The unique identifier of the director.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found if a director with the received ID not found.
     """
     stmt = select(DirectorModel).where(DirectorModel.id == director_id)
@@ -594,7 +694,6 @@ async def delete_director_by_id(
     response_model=GenreCreateResponseSchema,
     summary="Creates a new genre",
     description="Creates a new genre in the database.",
-    status_code=status.HTTP_201_CREATED,
     responses={
         401: {
             "description": "Unauthorized - Token issues or user not found",
@@ -617,6 +716,12 @@ async def delete_director_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         409: {
             "description": "Conflict - Genre with this name already exists.",
             "content": {
@@ -637,19 +742,20 @@ async def delete_director_by_id(
 )
 async def create_genre(
     genre: GenreCreateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> GenreCreateResponseSchema:
     """
-    Endpoint for genre creation.
+    Create a new genre.
 
-    Creation a new genre.
+    Only users with moderator or admin privileges can perform this action.
+
     If a genre with the same name already exists, an HTTP 409 error is returned.
     In case of any unexpected issues during the creation process, an HTTP 500 error is returned.
 
     Args:
         genre (GenreCreateRequestSchema) Contains the genre name.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -658,6 +764,7 @@ async def create_genre(
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 409 Conflict if a genre with the same name exists.
             - 500 Internal Server Error if an error occurs during genre creation.
     """
@@ -712,6 +819,12 @@ async def create_genre(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Genre with the received id not found.",
             "content": {
@@ -741,11 +854,13 @@ async def create_genre(
 async def update_genre(
     genre_id: int,
     genre: GenreUpdateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> GenreUpdateResponseSchema:
     """
-    Endpoint for genre updating.
+    Update a genre.
+
+    Only users with moderator or admin privileges can perform this action.
 
     Updating an existing genre.
     If a genre with the received ID not found, an HTTP 404 error is returned.
@@ -755,7 +870,7 @@ async def update_genre(
     Args:
         genre_id (int) Genre ID.
         genre (GenreUpdateRequestSchema) Contains the genre name.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -764,6 +879,7 @@ async def update_genre(
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found if a genre with the received ID not found.
             - 409 Conflict Genre with this name already exists.
             - 500 Internal Server Error if an error occurs during genre updating.
@@ -807,20 +923,60 @@ async def update_genre(
     response_model=GenreListResponseSchema,
     summary="Get a list of genres with the count of the movies that belong to it",
     description="Returns a list of genres with the count of the movies that belong to it.",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
+    },
 )
-async def get_genre_list(db: AsyncSession = Depends(get_db)) -> GenreListResponseSchema:
+async def get_genre_list(
+    db: AsyncSession = Depends(get_db),
+    current_user: UserModel = AnyAuthenticatedUser,
+) -> GenreListResponseSchema:
     """
     Endpoint for retrieving a list of genres with the count of the movies that belong to it.
+
+    Only authenticated users can perform this action.
 
     Returns a list of genres with the count of the movies that belong to it.
     If no genres exist, an empty list is returned.
 
     Args:
         db (AsyncSession): The asynchronous database session.
+        current_user (UserModel): Authenticated user with required permissions.
 
     Returns:
         GenreListResponseSchema: a list of genres with the count of the movies or empty list
         if no genres exist.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
     """
     stmt = (
         select(
@@ -870,6 +1026,33 @@ async def get_genre_list(db: AsyncSession = Depends(get_db)) -> GenreListRespons
                 }
             },
         },
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Genre with the given ID was not found.",
             "content": {
@@ -895,12 +1078,15 @@ async def get_genre_by_id(
     sort_by: str | None = Query(
         default=None, description="Sort by price, year and votes fields."
     ),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> GenreDetailResponseSchema:
     """
     Retrieves detailed information about a genre by ID, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director,
     filter by year and IMDb and sort by price, year, votes.
+
+    Only authenticated users can perform this action.
 
     This function retrieves detailed information about a genre, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director, filter
@@ -919,6 +1105,7 @@ async def get_genre_by_id(
         year (int) Release year of the movie.
         imdb (float) The imdb score of the movie.
         sort_by (str) The field for sorting by price, year, votes.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -928,6 +1115,8 @@ async def get_genre_by_id(
     Raises:
         HTTPException:
             - 400 Invalid input error if invalid input 'sort_by' value.
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not Found - Genre with the given ID was not found.
     """
     stmt = select(GenreModel).where(GenreModel.id == genre_id)
@@ -1054,6 +1243,12 @@ async def get_genre_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Genre with the received id not found.",
             "content": {
@@ -1067,23 +1262,26 @@ async def get_genre_by_id(
 )
 async def delete_genre_by_id(
     genre_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """
     Delete a genre by ID.
+
+    Only users with moderator or admin privileges can perform this action.
 
     This function deletes a genre by ID.
     If the genre does not exist, a 404 error is raised.
 
     Args:
         genre_id (int) Genre ID.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found if a genre with the received ID not found.
     """
     stmt = select(GenreModel).where(GenreModel.id == genre_id)
@@ -1104,7 +1302,6 @@ async def delete_genre_by_id(
     response_model=StarCreateResponseSchema,
     summary="Creates a new star",
     description="Creates a new star in the database.",
-    status_code=status.HTTP_201_CREATED,
     responses={
         401: {
             "description": "Unauthorized - Token issues or user not found",
@@ -1127,6 +1324,12 @@ async def delete_genre_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         409: {
             "description": "Conflict - Star with this name already exists.",
             "content": {
@@ -1147,11 +1350,13 @@ async def delete_genre_by_id(
 )
 async def create_star(
     star: StarCreateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> StarCreateResponseSchema:
     """
-    Endpoint for star creation.
+    Create a new star.
+
+    Only users with moderator or admin privileges can perform this action.
 
     Creation a new star.
     If a star with the same name already exists, an HTTP 409 error is returned.
@@ -1159,7 +1364,7 @@ async def create_star(
 
     Args:
         star (StarCreateRequestSchema) Contains the star name.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -1168,6 +1373,7 @@ async def create_star(
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 409 Conflict if a star with the same name exists.
             - 500 Internal Server Error if an error occurs during star creation.
     """
@@ -1198,7 +1404,7 @@ async def create_star(
 @router.patch(
     "/stars/{star_id}/",
     response_model=StarUpdateResponseSchema,
-    summary="Updates star",
+    summary="Updates a star",
     description="Updates an existing star by ID.",
     responses={
         401: {
@@ -1220,6 +1426,12 @@ async def create_star(
                         },
                     }
                 }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
             },
         },
         404: {
@@ -1251,11 +1463,13 @@ async def create_star(
 async def update_star(
     star_id: int,
     star: StarUpdateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> StarUpdateResponseSchema:
     """
-    Endpoint for star updating.
+    Update a star.
+
+    Only users with moderator or admin privileges can perform this action.
 
     Updating an existing star.
     If a star with the received ID not found, an HTTP 404 error is returned.
@@ -1265,7 +1479,7 @@ async def update_star(
     Args:
         star_id (int) Star ID.
         star (StarUpdateRequestSchema) Contains the star name.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -1274,6 +1488,7 @@ async def update_star(
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found If a star with the received ID not found.
             - 409 Conflict Star with this name already exists.
             - 500 Internal Server Error if an error occurs during star updating.
@@ -1317,20 +1532,60 @@ async def update_star(
     response_model=StarListResponseSchema,
     summary="Get a list of stars with the count of the movies that belong to it",
     description="Returns a list of stars with the count of the movies that belong to it.",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
+    },
 )
-async def get_stars_list(db: AsyncSession = Depends(get_db)) -> StarListResponseSchema:
+async def get_stars_list(
+    db: AsyncSession = Depends(get_db),
+    current_user: UserModel = AnyAuthenticatedUser,
+) -> StarListResponseSchema:
     """
     Endpoint for retrieving a list of stars with the count of the movies that belong to it.
+
+    Only authenticated users can perform this action.
 
     Returns a list of stars with the count of the movies that belong to it.
     If no stars exist, an empty list is returned.
 
     Args:
         db (AsyncSession): The asynchronous database session.
+        current_user (UserModel): Authenticated user with required permissions.
 
     Returns:
         StarListResponseSchema: a list of stars with the count of the movies or empty list
         if no stars exist.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
     """
     stmt = (
         select(
@@ -1369,6 +1624,44 @@ async def get_stars_list(db: AsyncSession = Depends(get_db)) -> StarListResponse
     "about the genre and the movies that belong to it, as well as the total number of pages "
     "and items, along with links to the previous and next pages if applicable.",
     responses={
+        400: {
+            "description": "Bad Request - Invalid 'sort_by' value.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "Invalid 'sort_by' value. "
+                        "Please enter one of correct value (price, year, votes)."
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Star with the given ID was not found.",
             "content": {
@@ -1376,7 +1669,7 @@ async def get_stars_list(db: AsyncSession = Depends(get_db)) -> StarListResponse
                     "example": {"detail": "Star with the given ID was not found."}
                 }
             },
-        }
+        },
     },
 )
 async def get_star_by_id(
@@ -1394,12 +1687,15 @@ async def get_star_by_id(
     sort_by: str | None = Query(
         default=None, description="Sort by price, year and votes fields."
     ),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> StarDetailResponseSchema:
     """
     Retrieves detailed information about a star by ID, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director,
     filter by year and IMDb and sort by price, year, votes.
+
+    Only authenticated users can perform this action.
 
     This function retrieves detailed information about a star, with a paginated list of movies
     that belong to it with the ability to search by name, description, actor, director, filter
@@ -1418,6 +1714,7 @@ async def get_star_by_id(
         year (int) Release year of the movie.
         imdb (float) The imdb score of the movie.
         sort_by (str) The field for sorting by price, year, votes.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -1427,6 +1724,8 @@ async def get_star_by_id(
     Raises:
         HTTPException:
             - 400 Invalid input error if invalid input 'sort_by' value.
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not Found - Star with the given ID was not found.
     """
 
@@ -1554,6 +1853,12 @@ async def get_star_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Star with the received id not found.",
             "content": {
@@ -1567,23 +1872,26 @@ async def get_star_by_id(
 )
 async def delete_star_by_id(
     star_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """
     Delete a star by ID.
+
+    Only users with moderator or admin privileges can perform this action.
 
     This function deletes a star by ID.
     If the star does not exist, a 404 error is raised.
 
     Args:
         star_id (int) Star ID.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found if a star with the received ID not found.
     """
     stmt = select(StarModel).where(StarModel.id == star_id)
@@ -1602,15 +1910,12 @@ async def delete_star_by_id(
 @router.post(
     "/movies/",
     response_model=MovieDetailSchema,
-    summary="Add a new movie",
+    summary="Create a new movie",
     description="This endpoint enables adding movies to the database."
     "It accepts details such as name, year, time, genres, stars, directors, and "
     "other attributes. The associated genres, stars, directors and certification "
     "will be created or linked automatically.",
     responses={
-        201: {
-            "description": "Movie created successfully.",
-        },
         400: {
             "description": "Invalid input.",
             "content": {
@@ -1638,6 +1943,12 @@ async def delete_star_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         409: {
             "description": "Movie with the same name and date already exists",
             "content": {
@@ -1654,11 +1965,13 @@ async def delete_star_by_id(
 )
 async def create_movie(
     movie_data: MovieCreateSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> MovieDetailSchema:
     """
-    Add a new movie to the database.
+    Create a new movie.
+
+    Only users with moderator or admin privileges can perform this action.
 
     This endpoint allows the creation of a new movie with details such as name,
     year, time, genres, stars, directors and other attributes. It automatically
@@ -1666,7 +1979,7 @@ async def create_movie(
 
     Args:
         movie_data (MovieCreateSchema) The data required to create a new movie.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -1676,6 +1989,7 @@ async def create_movie(
         HTTPException:
         - 400 if input data is invalid (e.g., violating a constraint).
         - 401 Unauthorized if token has expired or invalid or user does not exist.
+        - 403 Forbidden - User does not have enough permissions.
         - 409 if a movie with the same name and date already exists.
     """
     existing_stmt = select(MovieModel).where(
@@ -1806,6 +2120,12 @@ async def create_movie(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -1819,11 +2139,13 @@ async def create_movie(
 async def update_movie(
     movie_id: int,
     movie_data: MovieUpdateSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """
     Update a specific movie by its ID.
+
+    Only users with moderator or admin privileges can perform this action.
 
     This function updates a movie identified by its unique ID.
     If the movie does not exist, a 404 error is raised.
@@ -1831,7 +2153,7 @@ async def update_movie(
     Args:
         movie_id (int) The unique identifier of the movie to update.
         movie_data (MovieUpdateSchema) The updated data for the movie.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -1839,8 +2161,10 @@ async def update_movie(
 
     Raises:
         HTTPException:
+            - 400 if input data is invalid (e.g., violating a constraint).
             - 401 Unauthorized if token has expired or invalid or user does not exist.
-            - 404 error if the movie with the given ID is not found.
+            - 403 Forbidden - User does not have enough permissions.
+            - 404 No found error if the movie with the given ID is not found.
     """
     stmt = select(MovieModel).where(MovieModel.id == movie_id)
     result = await db.execute(stmt)
@@ -1887,6 +2211,33 @@ async def update_movie(
                 }
             },
         },
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
     },
 )
 async def get_movie_list(
@@ -1903,12 +2254,15 @@ async def get_movie_list(
     sort_by: str | None = Query(
         default=None, description="Sort by price, year and votes fields."
     ),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> MovieListResponseSchema:
     """
     Fetch a paginated list of movies from the database (asynchronously)
     with the ability to search by name, description, actor, director,
     filter by year and IMDb and sort by price, year, votes.
+
+    Only authenticated users can perform this action.
 
     This function retrieves a paginated list of movies with the ability to search by name,
     description, actor, director, filter by year and IMDb and sort by price, year, votes,
@@ -1924,7 +2278,8 @@ async def get_movie_list(
         director (str) The director of the movie.
         year (int) Release year of the movie.
         imdb (float) The imdb score of the movie.
-        sort_by (str) The field for sorting by price, year, votes.
+        sort_by (str) The field for sorting by price, year, votes.\
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -1933,6 +2288,9 @@ async def get_movie_list(
     Raises:
         HTTPException:
             - 400 Invalid input error if invalid input 'sort_by' value.
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
+
     """
     offset = (page - 1) * per_page
     filter_condition = []
@@ -2020,6 +2378,33 @@ async def get_movie_list(
     "its name, year, time and description. If the movie with the given "
     "ID is not found, a 404 error will be returned.",
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -2027,21 +2412,25 @@ async def get_movie_list(
                     "example": {"detail": "Movie with the given ID was not found."}
                 }
             },
-        }
+        },
     },
 )
 async def get_movie_by_id(
     movie_id: int,
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> MovieDetailSchema:
     """
     Retrieve detailed information about a specific movie by its ID.
+
+    Only authenticated users can perform this action.
 
     This function fetches detailed information about a movie identified by its unique ID.
     If the movie does not exist, a 404 error is returned.
 
     Args:
         movie_id (int) The unique identifier of the movie to retrieve.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -2049,6 +2438,8 @@ async def get_movie_by_id(
 
     Raises:
          HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found error if the movie with the given ID is not found.
     """
     stmt = (
@@ -2104,7 +2495,6 @@ async def get_movie_by_id(
     "If the movie exists, it will be deleted. If it does not exist, "
     "a 404 error will be returned.",
     responses={
-        204: {"description": "Movie deleted successfully."},
         401: {
             "description": "Unauthorized - Token issues or user not found",
             "content": {
@@ -2126,6 +2516,12 @@ async def get_movie_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -2139,11 +2535,13 @@ async def get_movie_by_id(
 )
 async def delete_movie_by_id(
     movie_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """
     Delete a specific movie by its ID.
+
+    Only users with moderator or admin privileges can perform this action.
 
     This function deletes a movie identified by its unique ID.
     If the movie does not exist, a 404 error is raised.
@@ -2151,6 +2549,7 @@ async def delete_movie_by_id(
     Args:
         movie_id (int) The unique identifier of the movie to delete.
         current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Return:
@@ -2159,6 +2558,7 @@ async def delete_movie_by_id(
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found error if the movie with the given ID is not found.
     """
     stmt = select(MovieModel).where(MovieModel.id == movie_id)
@@ -2173,13 +2573,11 @@ async def delete_movie_by_id(
     await db.delete(movie)
     await db.commit()
 
-    return {"detail": "Movie deleted successfully."}
-
 
 @router.post(
     "/movies/{movie_id}/reactions/",
     response_model=MovieReactionDetailSchema | MessageSchema,
-    summary="Create, update, delete a movie reaction",
+    summary="Create or update or delete a movie reaction",
     description=(
         "Allows an authenticated user to like or dislike a movie. "
         "If a reaction already exists and its value equals the requested value, "
@@ -2207,6 +2605,12 @@ async def delete_movie_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -2228,11 +2632,13 @@ async def delete_movie_by_id(
 async def create_movie_reaction(
     movie_id: int,
     reaction_value: ReactionEnum,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> MovieReactionDetailSchema | MessageSchema:
     """
     Create or update or delete a reaction for movie.
+
+    Only authenticated users can perform this action.
 
     "Allows an authenticated user to like or dislike a movie. "
     "If a reaction already exists and its value equals the requested value, "
@@ -2241,7 +2647,7 @@ async def create_movie_reaction(
     Args:
         movie_id (int): The unique identifier of the movie.
         reaction_value (ReactionEnum): The reaction value ("like" or "dislike").
-        current_user (UserModel): get current user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -2251,6 +2657,7 @@ async def create_movie_reaction(
     Raises:
          HTTPException:
          - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 403 Forbidden - User does not have enough permissions.
          - 404 Not Found if the movie with the given ID is not found.
          - 500 Internal Server Error - An error occurred during reaction creating.
     """
@@ -2324,6 +2731,12 @@ async def create_movie_reaction(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not found - Movie or parent comment",
             "content": {
@@ -2359,12 +2772,14 @@ async def create_comment(
     movie_id: int,
     content_data: CommentCreateSchema,
     background_tasks: BackgroundTasks,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
     email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
 ) -> CommentDetailSchema:
     """
     Create a comment or reply for a movie.
+
+    Only authenticated users can perform this action.
 
     Allows an authenticated user to create a comment on a movie or reply
     to an existing comment. If `parent_id` is provided, an email notification is
@@ -2373,7 +2788,7 @@ async def create_comment(
         movie_id: (int) The unique identifier of the movie.
         content_data (CommentCreateSchema): Contains the text of the comment and an optional parent_id.
         background_tasks: (BackgroundTasks) The background tasks to run.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
         email_sender (EmailSenderInterface): The asynchronous email sender.
 
@@ -2383,6 +2798,7 @@ async def create_comment(
     Raises:
          HTTPException:
          - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 403 Forbidden - User does not have enough permissions.
          - 404 Not Found if the movie or parent comment with the given ID is not found.
          - 500 Internal Server Error - An error occurred during comment creating.
     """
@@ -2454,6 +2870,33 @@ async def create_comment(
     summary="Get a comment",
     description="Get a comment by ID",
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Comment with the received id not found.",
             "content": {
@@ -2461,20 +2904,24 @@ async def create_comment(
                     "example": {"detail": "Comment with the given ID was not found."}
                 }
             },
-        }
+        },
     },
 )
 async def get_comment_by_id(
     comment_id: int,
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> CommentDetailSchema:
     """
     Endpoint for retrieving a comment by ID.
 
+    Only authenticated users can perform this action.
+
     Returns a detail information of comment.
 
     Args:
         comment_id (int) Comment ID.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -2482,6 +2929,8 @@ async def get_comment_by_id(
 
     Raises:
         HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found if a comment with the received ID not found.
     """
     stmt = select(CommentModel).where(CommentModel.id == comment_id)
@@ -2541,6 +2990,12 @@ async def get_comment_by_id(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Not Found - Comment with the given ID was not found.",
             "content": {
@@ -2562,7 +3017,7 @@ async def get_comment_by_id(
 async def update_comment(
     comment_id: int,
     content_data: CommentUpdateSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> CommentDetailSchema:
     """
@@ -2572,7 +3027,7 @@ async def update_comment(
 
         comment_id: (int) Comment ID.
         content_data (CommentUpdateSchema): Contains the text of the comment.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -2581,6 +3036,7 @@ async def update_comment(
     Raises:
          HTTPException:
          - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 403 Forbidden - User does not have enough permissions.
          - 404 Not Found if the comment with the given ID is not found.
          - 500 Internal Server Error - An error occurred during comment updating.
     """
@@ -2636,6 +3092,12 @@ async def update_comment(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Comment not found.",
             "content": {
@@ -2649,7 +3111,7 @@ async def update_comment(
 )
 async def delete_comment_by_id(
     comment_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """
@@ -2661,12 +3123,13 @@ async def delete_comment_by_id(
 
     Args:
         comment_id (int) The unique identifier of the comment to delete.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found error if the comment with the given ID is not found.
     """
 
@@ -2694,6 +3157,33 @@ async def delete_comment_by_id(
     "details about the comments, total pages, and total items, along with links to the "
     "previous and next pages if applicable.",
     responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -2706,10 +3196,13 @@ async def get_movie_comments_list(
     movie_id: int,
     page: int = Query(1, ge=1, description="Page number (1-based index)"),
     per_page: int = Query(10, ge=1, le=20, description="Number of items per page"),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> CommentListResponseSchema:
     """
     Get a paginated list of comments for a movie by ID
+
+    Only authenticated users can perform this action.
 
     Get a paginated list of comments for a movie. The response includes "
     "details about the comments, total pages, and total items, along with links to the "
@@ -2724,7 +3217,10 @@ async def get_movie_comments_list(
         CommentListResponseSchema: response containing the paginated list of comments for a movie by ID.
 
     Raises:
-        HTTPException: Raises a 404 error if movie no found.
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
+            - 404 Not Found - Movie with the given ID was not found.
     """
     stmt = select(MovieModel).where(MovieModel.id == movie_id)
     result = await db.execute(stmt)
@@ -2806,10 +3302,21 @@ async def get_movie_comments_list(
             },
         },
         403: {
-            "description": "Forbidden - User cannot react to your own comment.",
+            "description": "Forbidden - User does not have enough permissions.",
             "content": {
                 "application/json": {
-                    "example": {"detail": "You cannot react to your own comment."}
+                    "examples": {
+                        "User cannot react to your own comment": {
+                            "summary": "User cannot react to your own comment.",
+                            "value": {
+                                "detail": "You cannot react to your own comment."
+                            },
+                        },
+                        "User does not have enough permissions": {
+                            "summary": "User does not have enough permissions.",
+                            "value": {"detail": "Not enough permissions"},
+                        },
+                    }
                 }
             },
         },
@@ -2835,12 +3342,14 @@ async def create_comment_reaction(
     comment_id: int,
     reaction_value: ReactionEnum,
     background_tasks: BackgroundTasks,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
     email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
 ) -> CommentReactionDetailSchema | MessageSchema:
     """
     Create or update or delete a reaction for comment.
+
+    Only authenticated users can perform this action.
 
     "Allows an authenticated user to like or dislike a comment that is not their own. "
     "If a reaction already exists and its value equals the requested value, "
@@ -2849,7 +3358,7 @@ async def create_comment_reaction(
     Args:
         comment_id (int): The unique identifier of the comment.
         reaction_value (ReactionEnum): The reaction value ("like" or "dislike").
-        current_user (UserModel): get current user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
         background_tasks: (BackgroundTasks) The background tasks to run.
         email_sender (EmailSenderInterface): The asynchronous email sender.
@@ -2861,7 +3370,8 @@ async def create_comment_reaction(
     Raises:
          HTTPException:
          - 401 Unauthorized if token has expired or invalid or user does not exist.
-         - 403 Forbidden if user try creating a reaction to your own comment
+         - 403 Forbidden if user try creating a reaction to your own comment or user
+         does not have enough permissions.
          - 404 Not Found if the comment with the given ID is not found.
          - 500 Internal Server Error - An error occurred during reaction creating.
     """
@@ -2959,6 +3469,12 @@ async def create_comment_reaction(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -2981,17 +3497,20 @@ async def create_comment_reaction(
 )
 async def add_movie_favorite(
     movie_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> FavoriteCreateResponseSchema:
     """
     Add a movie to favorite
+
+    Only authenticated users can perform this action.
 
     Allows an authenticated user can to add a movie to favorite list
 
     Args:
         movie_id (int): The unique identifier of the movie.
         current_user (UserModel): get current user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -3000,6 +3519,7 @@ async def add_movie_favorite(
     Raises:
          HTTPException:
          - 401 Unauthorized if token has expired or invalid or user does not exist.
+         - 403 Forbidden - User does not have enough permissions.
          - 404 Not Found if the movie with the given ID is not found.
          - 409 Conflict - If the movie with the given ID was already favorite.
     """
@@ -3079,6 +3599,12 @@ async def add_movie_favorite(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
     },
 )
 async def get_favorites(
@@ -3096,12 +3622,14 @@ async def get_favorites(
         default=None, description="Sort by price, year and votes fields."
     ),
     db: AsyncSession = Depends(get_db),
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
 ) -> FavoriteListResponseSchema:
     """
     Fetch a paginated list of movies from the database (asynchronously)
     with the ability to search by name, description, actor, director,
     filter by year and IMDb and sort by price, year, votes.
+
+    Only authenticated users can perform this action.
 
     This function retrieves a paginated list of movies with the ability to search by name,
     description, actor, director, filter by year and IMDb and sort by price, year, votes,
@@ -3119,7 +3647,7 @@ async def get_favorites(
         imdb (float) The imdb score of the movie.
         sort_by (str) The field for sorting by price, year, votes.
         db (AsyncSession): The asynchronous database session.
-        current_user (UserModel): get current user.
+        current_user (UserModel): Authenticated user with required permissions.
 
     Return:
         FavoriteListResponseSchema: a list of movies.
@@ -3128,6 +3656,7 @@ async def get_favorites(
         HTTPException:
             - 400 Invalid input error if invalid input 'sort_by' value.
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
     """
     offset = (page - 1) * per_page
     filter_condition = []
@@ -3249,6 +3778,12 @@ async def get_favorites(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -3263,17 +3798,17 @@ async def get_favorites(
 )
 async def get_favorite_movie(
     movie_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> MovieDetailSchema:
     """
-    Get a movie from the current user's favorite list by ID"
+    Get a movie from the current user's favorite list by ID.
 
     Allows an authenticated user can to get a movie from favorite list by ID
 
     Args:
         movie_id (int): The unique identifier of the movie.
-        current_user (UserModel): get current user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -3281,10 +3816,10 @@ async def get_favorite_movie(
 
     Raises:
          HTTPException:
-         - 401 Unauthorized if token has expired or invalid or user does not exist.
-         - 404 Not Found if the movie with the given ID not found in user's favorite movies.
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
+            - 404 Not Found if the movie with the given ID not found in user's favorite movies.
     """
-
     stmt = (
         select(MovieModel)
         .where(
@@ -3355,6 +3890,12 @@ async def get_favorite_movie(
                 },
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found in user's favorite list.",
             "content": {
@@ -3370,23 +3911,26 @@ async def get_favorite_movie(
 )
 async def delete_movie_favorite(
     movie_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """
     Delete a favorite movie from the favorite list by ID.
+
+    Only authenticated users can perform this action.
 
     This function deletes a favorite movie from the favorite list by ID.
     If the movie does not exist, a 404 error is raised.
 
     Args:
         movie_id (int) The unique identifier of the movie to delete.
-        current_user: (UserModel) Get current_user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not found if the movie is not in user's favorite list.
     """
     stmt = select(FavoriteMovieModel).where(
@@ -3433,6 +3977,12 @@ async def delete_movie_favorite(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -3464,11 +4014,13 @@ async def delete_movie_favorite(
 async def create_movie_rating(
     movie_id: int,
     rating_data: RatingCreateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> RatingCreateResponseSchema:
     """
     Create a rating for a movie.
+
+    Only authenticated users can perform this action.
 
     Creates a rating for a movie on a 10-point scale.
     If a rating from the current user already exists, a 409 error is raised.
@@ -3476,7 +4028,7 @@ async def create_movie_rating(
     Args:
         movie_id (int): The unique identifier of the movie.
         rating_data (RatingCreateRequestSchema): The rating value.
-        current_user (UserModel): The current authenticated user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Returns:
@@ -3485,6 +4037,7 @@ async def create_movie_rating(
     Raises:
         HTTPException:
             - 401 Unauthorized: If the token is expired, invalid, or the user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not Found: If the movie with the given ID is not found.
             - 409 Conflict: If a rating from the current user already exists.
             - 500 Internal Server Error: If an error occurs while creating the rating.
@@ -3556,6 +4109,12 @@ async def create_movie_rating(
                 }
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Rating was not found.",
             "content": {
@@ -3577,11 +4136,13 @@ async def create_movie_rating(
 async def update_movie_rating(
     movie_id: int,
     rating_data: RatingUpdateRequestSchema,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> RatingUpdateResponseSchema:
     """
     Update a rating for a movie.
+
+    Only authenticated users can perform this action.
 
     Update a rating for a movie on a 10-point scale.
     If a rating from the current user does not exist, a 404 error is raised.
@@ -3589,7 +4150,7 @@ async def update_movie_rating(
         Args:
             movie_id (int): The unique identifier of the movie.
             rating_data (RatingUpdateRequestSchema): The rating value.
-            current_user (UserModel): The current authenticated user.
+            current_user (UserModel): Authenticated user with required permissions.
             db (AsyncSession) The asynchronous database session.
 
         Returns:
@@ -3598,6 +4159,7 @@ async def update_movie_rating(
         Raises:
             HTTPException:
                 - 401 Unauthorized: If the token is expired, invalid, or the user does not exist.
+                - 403 Forbidden - User does not have enough permissions.
                 - 404 Not Found: If the rating is not found.
                 - 500 Internal Server Error: If an error occurs while updating the rating.
     """
@@ -3653,6 +4215,12 @@ async def update_movie_rating(
                 },
             },
         },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
         404: {
             "description": "Rating was not found.",
             "content": {
@@ -3664,23 +4232,26 @@ async def update_movie_rating(
 )
 async def delete_movie_rating(
     movie_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """
     Delete a rating for a movie.
+
+    Only authenticated users can perform this action.
 
     Deletes the current user's rating for a movie.
     If the rating does not exist, a 404 error is raised.
 
     Args:
         movie_id (int): The unique identifier of the movie.
-        current_user (UserModel): The current authenticated user.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
     Raises:
         HTTPException:
             - 401 Unauthorized: If the token is expired, invalid, or the user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
             - 404 Not Found: If the rating is not found.
     """
     stmt = select(RatingMovieModel).where(
