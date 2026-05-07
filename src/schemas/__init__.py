@@ -10,6 +10,7 @@ from src.schemas.accounts import (
     ChangePasswordRequestSchema,
     PasswordResetRequestSchema,
     PasswordResetCompleteRequestSchema,
+    GroupListResponseSchema,
 )
 from src.schemas.movies import (
     DirectorCreateResponseSchema,

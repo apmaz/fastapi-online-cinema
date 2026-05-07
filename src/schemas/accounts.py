@@ -1,5 +1,7 @@
 from pydantic import BaseModel, field_validator
 from pydantic import EmailStr
+
+from models import UserGroupEnum
 from src.validators import accounts as account_validator
 
 
@@ -79,3 +81,16 @@ class PasswordResetRequestSchema(BaseModel):
 
 class PasswordResetCompleteRequestSchema(BaseEmailPasswordSchema):
     token: str
+
+
+class GroupListItemSchema(BaseModel):
+    id: int
+    name: UserGroupEnum
+
+    model_config = {"from_attributes": True}
+
+
+class GroupListResponseSchema(BaseModel):
+    groups: list[GroupListItemSchema]
+
+    model_config = {"from_attributes": True}

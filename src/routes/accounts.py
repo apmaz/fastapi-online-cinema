@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from starlette import status
 
+from src.security.permissions import AdminOnly
 from src.exceptions import BaseSecurityError
 from src.config import BaseAppSettings
 from src.models import RefreshTokenModel
@@ -34,6 +35,7 @@ from src.schemas import (
     ChangePasswordRequestSchema,
     PasswordResetRequestSchema,
     PasswordResetCompleteRequestSchema,
+    GroupListResponseSchema,
 )
 
 from src.database import get_sqlite_db as get_db
@@ -941,3 +943,305 @@ async def reset_password(
     await email_sender.send_password_reset_complete_email(str(data.email), login_link)
 
     return MessageResponseSchema(message="Password reset successfully.")
+
+
+@router.get(
+    "/groups/",
+    response_model=GroupListResponseSchema,
+    summary="Get all user groups",
+    description="Retrieve a list of all user groups.",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
+    },
+)
+async def get_groups(
+    current_user: UserModel = AdminOnly,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Retrieve all user groups.
+
+    This endpoint returns all available user groups from the database.
+    Only users with admin privileges can perform this action.
+
+    Args:
+        current_user (UserModel): Authenticated user with required permissions.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        GroupListResponseSchema:  A list of user groups or empty list if
+        no user groups exist.
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
+    """
+    stmt = select(UserGroupModel)
+    result = await db.execute(stmt)
+    groups = result.scalars().all()
+
+    return GroupListResponseSchema(groups=list(groups))
+
+
+@router.patch(
+    "/users/{user_id}/group/",
+    response_model=MessageResponseSchema,
+    summary="Update a user group",
+    description="Manually update a user group.",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
+        404: {
+            "description": "Not found - User group not found or User not found.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "User group not found": {
+                            "summary": "User group not found",
+                            "value": {"detail": "User group not found."},
+                        },
+                        "User not found": {
+                            "summary": "User not found",
+                            "value": {"detail": "User not found."},
+                        },
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred while changing the user's group.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "An error occurred while changing the user's group."
+                    }
+                }
+            },
+        },
+    },
+)
+async def update_user_group(
+    user_id: int,
+    group_id: int,
+    current_user: UserModel = AdminOnly,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Manually update a user group.
+    Only users admin privileges can perform this action.
+
+    Args:
+        user_id (int): The unique identifier of the user.
+        group_id (int): The unique identifier of the user group.
+        current_user (UserModel): Authenticated user with required permissions.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        MessageResponseSchema:
+            - "User group changed successfully"
+            - "User already has this group"
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
+            - 404 Not Found if a user or a group was not found.
+            - 500 Internal Server Error if an error changing the user's group.
+    """
+    stmt = select(UserGroupModel).where(UserGroupModel.id == group_id)
+    result = await db.execute(stmt)
+    group = result.scalar_one_or_none()
+
+    if group is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User group not found."
+        )
+
+    stmt = select(UserModel).where(UserModel.id == user_id)
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found."
+        )
+
+    if user.group_id == group_id:
+        return MessageResponseSchema(message="User already has this group.")
+
+    try:
+        user.group_id = group_id
+        await db.commit()
+        await db.refresh(user)
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while changing the user's group.",
+        )
+
+    return MessageResponseSchema(message=f"User group changed successfully.")
+
+
+@router.patch(
+    "/users/{user_id}/activate/",
+    response_model=MessageResponseSchema,
+    summary="Manually activate user",
+    description="Activate a user account manually",
+    responses={
+        401: {
+            "description": "Unauthorized - Token issues or user not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_expired": {
+                            "summary": "Token has expired",
+                            "value": {"detail": "Token has expired"},
+                        },
+                        "invalid_token": {
+                            "summary": "Invalid token",
+                            "value": {"detail": "Invalid token"},
+                        },
+                        "user_not_found": {
+                            "summary": "User does not exist",
+                            "value": {"detail": "User does not exist"},
+                        },
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User does not have enough permissions.",
+            "content": {
+                "application/json": {"example": {"detail": "Not enough permissions"}}
+            },
+        },
+        404: {
+            "description": "Not Found - User not found.",
+            "content": {"application/json": {"example": {"detail": "User not found."}}},
+        },
+        409: {
+            "description": "Conflict - User account is already activated.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "User account is already activated."}
+                }
+            },
+        },
+        500: {
+            "description": "Internal Server Error - An error occurred while activating the user.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "An error occurred while activating the user."
+                    }
+                }
+            },
+        },
+    },
+)
+async def manually_activate_user(
+    user_id: int,
+    current_user: UserModel = AdminOnly,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Manually activate user.
+    Only users admin privileges can perform this action.
+
+    Args:
+        user_id (int): The unique identifier of the user.
+        current_user (UserModel): Authenticated user with required permissions.
+        db (AsyncSession): The asynchronous database session.
+
+    Returns:
+        MessageResponseSchema:
+            - "User activated successfully"
+
+    Raises:
+        HTTPException:
+            - 401 Unauthorized if token has expired or invalid or user does not exist.
+            - 403 Forbidden - User does not have enough permissions.
+            - 404 Not Found if a user was not found.
+            - 409 Conflict - User account is already activated.
+            - 500 Internal Server Error if an error while activation the user.
+    """
+    stmt = select(UserModel).where(UserModel.id == user_id)
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found."
+        )
+
+    if user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="User account is already activated.",
+        )
+
+    try:
+        user.is_active = True
+        await db.commit()
+        await db.refresh(user)
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while activating the user.",
+        )
+
+    return MessageResponseSchema(message=f"User activated successfully.")
