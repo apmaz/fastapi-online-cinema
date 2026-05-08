@@ -1,7 +1,7 @@
 from datetime import timezone, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from sqlalchemy import select, delete
 from typing import cast
 
@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from starlette import status
 
-from src.security.permissions import AdminOnly
+from src.security.permissions import AdminOnly, AnyAuthenticatedUser
 from src.exceptions import BaseSecurityError
 from src.config import BaseAppSettings
 from src.models import RefreshTokenModel
@@ -491,9 +491,8 @@ async def login_user(
     },
 )
 async def logout(
-    auth: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
-    jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
 ) -> MessageResponseSchema:
     """
     Endpoint for log out Authenticated user.
@@ -501,10 +500,8 @@ async def logout(
     Logs out the authenticated user from all sessions by removing all refresh tokens from database.
 
     Args:
-        auth (HTTPAuthorizationCredentials): Authorization credentials extracted from the Authorization header
-        using the OAuth2 scheme. Contains the Bearer access token.
         db (AsyncSession): The asynchronous database session.
-        jwt_manager (JWTAuthManagerInterface): The JWT authentication manager.
+        current_user (UserModel): Authenticated user with required permissions.
 
     Returns:
            MessageResponseSchema: A response message.
@@ -514,31 +511,11 @@ async def logout(
             - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 500 Internal Server Error - An error occurred while processing the request.
     """
-
-    token = auth.credentials
-
-    try:
-        decoded_token = jwt_manager.decode_access_token(token)
-        user_id = decoded_token.get("user_id")
-    except BaseSecurityError as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(error),
-        )
-
-    stmt = select(UserModel).filter_by(id=user_id)
-    result = await db.execute(stmt)
-    existing_user = result.scalars().first()
-
-    if not existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User does not exist.",
-        )
-
     try:
         await db.execute(
-            delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id)
+            delete(RefreshTokenModel).where(
+                RefreshTokenModel.user_id == current_user.id
+            )
         )
         await db.commit()
     except SQLAlchemyError:
@@ -697,9 +674,8 @@ async def refresh_access_token(
 )
 async def change_password(
     data: ChangePasswordRequestSchema,
-    auth: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
+    current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
-    jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
 ):
     """
     Change password for the authenticated user.
@@ -709,12 +685,10 @@ async def change_password(
     for the user are invalidated, and the password is updated.
 
     Args:
-        auth (HTTPAuthorizationCredentials): Authorization credentials extracted from the Authorization header
-        using the OAuth2 scheme. Contains the Bearer access token.
         data (ChangePasswordRequestSchema): Request data containing,
         old_password, and new_password.
+        current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): Asynchronous database session.
-        jwt_manager (JWTAuthManagerInterface): JWT authentication manager.
 
     Returns:
         MessageResponseSchema: Confirmation message indicating successful password change.
@@ -725,31 +699,11 @@ async def change_password(
             - 401 Unauthorized: Invalid or expired token, user not found, or incorrect old password.
             - 500 Internal Server Error: Unexpected error during password update.
     """
-    token = auth.credentials
-
-    try:
-        decoded_token = jwt_manager.decode_access_token(token)
-        user_id = decoded_token.get("user_id")
-    except BaseSecurityError as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(error),
-        )
-
-    stmt = select(UserModel).filter_by(id=user_id)
-    result = await db.execute(stmt)
-    user = result.scalars().first()
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found.",
-        )
-
-    if not user.verify_password(raw_password=data.old_password):
+    if not current_user.verify_password(raw_password=data.old_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect old password"
         )
-    if user.verify_password(raw_password=data.new_password):
+    if current_user.verify_password(raw_password=data.new_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="New password can't be the same as old password.",
@@ -757,11 +711,13 @@ async def change_password(
 
     try:
         await db.execute(
-            delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id)
+            delete(RefreshTokenModel).where(
+                RefreshTokenModel.user_id == current_user.id
+            )
         )
-        user.password = data.new_password
+        current_user.password = data.new_password
         await db.commit()
-        await db.refresh(user)
+        await db.refresh(current_user)
     except SQLAlchemyError as e:
         await db.rollback()
         raise HTTPException(
