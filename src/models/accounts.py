@@ -15,6 +15,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, relationship, mapped_column, validates
 
+from src.models.carts import CartModel
 from src.models.movies import (
     MovieReactionModel,
     CommentModel,
@@ -123,6 +124,8 @@ class UserModel(Base):
         back_populates="user",
         cascade="all, delete-orphan",
     )
+
+    cart: Mapped[CartModel] = relationship(back_populates="user", uselist=False)
 
     def __repr__(self):
         return (

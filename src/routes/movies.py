@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 from starlette import status
 
-from config import get_accounts_email_notificator, get_settings
-from notifications import EmailSenderInterface
-from security.permissions import ModeratorOrAdmin, AnyAuthenticatedUser
+from src.config import get_accounts_email_notificator, get_settings
+from src.notifications import EmailSenderInterface
+from src.security.permissions import ModeratorOrAdmin, AnyAuthenticatedUser
 from src.models import UserModel
 from src.models.movies import (
     GenreModel,
@@ -1965,7 +1965,7 @@ async def delete_star_by_id(
 )
 async def create_movie(
     movie_data: MovieCreateSchema,
-    current_user: UserModel = ModeratorOrAdmin,
+    # current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> MovieDetailSchema:
     """
@@ -2347,6 +2347,7 @@ async def get_movie_list(
     stmt = stmt.options(
         selectinload(MovieModel.stars),
         selectinload(MovieModel.directors),
+        selectinload(MovieModel.genres),
     )
     stmt = stmt.offset(offset).limit(per_page)
     movies = (await db.execute(stmt)).scalars().unique().all()
@@ -2466,20 +2467,20 @@ async def get_movie_by_id(
         MovieReactionModel.value == ReactionEnum.LIKE,
     )
     result = await db.execute(count_like_stmt)
-    like_reaction = result.scalar_one()
+    like_reaction = result.scalar_one() or 0
 
     count_dislike_stmt = select(func.count()).where(
         MovieReactionModel.movie_id == movie_id,
         MovieReactionModel.value == ReactionEnum.DISLIKE,
     )
     result = await db.execute(count_dislike_stmt)
-    dislike_reaction = result.scalar_one()
+    dislike_reaction = result.scalar_one() or 0
 
     avg_rating_stmt = select(func.avg(RatingMovieModel.rating)).where(
         RatingMovieModel.movie_id == movie_id
     )
     result = await db.execute(avg_rating_stmt)
-    average_rating = result.scalar_one()
+    average_rating = result.scalar_one() or 0
 
     movie.like_reaction = like_reaction
     movie.dislike_reaction = dislike_reaction

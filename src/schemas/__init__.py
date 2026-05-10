@@ -55,3 +55,8 @@ from src.schemas.movies import (
     RatingUpdateRequestSchema,
     RatingUpdateResponseSchema,
 )
+from src.schemas.carts import (
+    CartItemCreateResponseSchema,
+    CartItemSchema,
+    CartItemListSchema,
+)

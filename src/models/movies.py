@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from src.models.accounts import UserModel
+    from src.models.carts import CartItemModel
 
 from src.models.base import Base
 
@@ -196,6 +197,8 @@ class MovieModel(Base):
     )
 
     movie_ratings = relationship("RatingMovieModel", back_populates="movie")
+
+    cart_items: Mapped[List["CartItemModel"]] = relationship(back_populates="movie")
 
     def __repr__(self):
         return f"<MovieModel(id: {self.id}, name: {self.name}, year: {self.year})>"
