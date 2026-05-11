@@ -21,13 +21,12 @@ from sqlalchemy import (
     DateTime,
     func,
 )
+from src.models import Base
+
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from src.models.accounts import UserModel
-    from src.models.carts import CartItemModel
-
-from src.models.base import Base
+    from src.models import UserModel, CartItemModel, OrderItemModel
 
 
 class GenreModel(Base):
@@ -199,6 +198,8 @@ class MovieModel(Base):
     movie_ratings = relationship("RatingMovieModel", back_populates="movie")
 
     cart_items: Mapped[List["CartItemModel"]] = relationship(back_populates="movie")
+
+    order_items: Mapped[List["OrderItemModel"]] = relationship(back_populates="movie")
 
     def __repr__(self):
         return f"<MovieModel(id: {self.id}, name: {self.name}, year: {self.year})>"

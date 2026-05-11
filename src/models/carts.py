@@ -4,11 +4,10 @@ from typing import TYPE_CHECKING, List
 from sqlalchemy import Integer, ForeignKey, DateTime, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, relationship, mapped_column
 
-from src.models.base import Base
-from src.models.movies import MovieModel
+from src.models import Base, MovieModel
 
 if TYPE_CHECKING:
-    from src.models.accounts import UserModel
+    from src.models import UserModel
 
 
 class CartModel(Base):

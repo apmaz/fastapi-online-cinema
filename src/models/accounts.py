@@ -15,15 +15,19 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, relationship, mapped_column, validates
 
-from src.models.carts import CartModel
-from src.models.movies import (
-    MovieReactionModel,
-    CommentModel,
-    CommentReactionModel,
-    FavoriteMovieModel,
-)
-from src import validators
-from src.models.base import Base
+from src.models import Base
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.models import (
+        CartModel,
+        MovieReactionModel,
+        CommentModel,
+        CommentReactionModel,
+        FavoriteMovieModel,
+    )
+
 from src.validators import accounts as validators
 from src.security.passwords import hash_password, verify_password
 from src.security.utils import generate_secure_token
@@ -114,13 +118,13 @@ class UserModel(Base):
     )
 
     comment_reactions: Mapped[List["CommentReactionModel"]] = relationship(
-        CommentReactionModel,
+        "CommentReactionModel",
         back_populates="user",
         cascade="all, delete-orphan",
     )
 
     favorite_movies: Mapped[List["FavoriteMovieModel"]] = relationship(
-        FavoriteMovieModel,
+        "FavoriteMovieModel",
         back_populates="user",
         cascade="all, delete-orphan",
     )

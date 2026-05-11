@@ -9,8 +9,8 @@ from starlette import status
 from src.config import get_accounts_email_notificator, get_settings
 from src.notifications import EmailSenderInterface
 from src.security.permissions import ModeratorOrAdmin, AnyAuthenticatedUser
-from src.models import UserModel
-from src.models.movies import (
+from src.models import (
+    UserModel,
     GenreModel,
     StarModel,
     DirectorModel,

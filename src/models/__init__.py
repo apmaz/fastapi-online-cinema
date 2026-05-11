@@ -1,3 +1,4 @@
+from src.models.base import Base
 from src.models.accounts import (
     UserModel,
     UserGroupModel,
@@ -6,5 +7,23 @@ from src.models.accounts import (
     ActivationTokenModel,
     UserProfileModel,
     PasswordResetTokenModel,
-    RefreshTokenModel
+    RefreshTokenModel,
 )
+from src.models.movies import (
+    GenreModel,
+    StarModel,
+    DirectorModel,
+    CertificationModel,
+    MovieModel,
+    ReactionEnum,
+    MovieReactionModel,
+    CommentModel,
+    CommentReactionModel,
+    FavoriteMovieModel,
+    RatingMovieModel,
+    movie_genres,
+    movie_stars,
+    movie_directors,
+)
+from src.models.carts import CartModel, CartItemModel
+from src.models.orders import StatusOrderEnum, OrderModel, OrderItemModel

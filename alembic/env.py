@@ -9,6 +9,8 @@ from src.database.session_postgresql import sync_postgresql_engine
 from src.models.base import Base
 from src.models.accounts import *
 from src.models.movies import *
+from src.models.carts import *
+from src.models.orders import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
