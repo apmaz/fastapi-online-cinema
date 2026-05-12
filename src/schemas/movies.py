@@ -321,7 +321,7 @@ class MovieReactionDetailSchema(BaseModel):
 
 
 class MessageSchema(BaseModel):
-    massage: str
+    message: str
 
 
 class CommentCreateSchema(BaseModel):

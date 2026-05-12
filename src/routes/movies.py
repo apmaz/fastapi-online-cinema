@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from fastapi.security import HTTPBearer
-from sqlalchemy import select, func
+from sqlalchemy import select, func, delete
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
@@ -25,6 +25,8 @@ from src.models import (
     movie_stars,
     movie_directors,
     RatingMovieModel,
+    CartModel,
+    CartItemModel,
 )
 
 from src.database.session_sqlite import get_sqlite_db as get_db
@@ -1965,7 +1967,7 @@ async def delete_star_by_id(
 )
 async def create_movie(
     movie_data: MovieCreateSchema,
-    # current_user: UserModel = ModeratorOrAdmin,
+    current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
 ) -> MovieDetailSchema:
     """
@@ -2491,6 +2493,7 @@ async def get_movie_by_id(
 
 @router.delete(
     "/movies/{movie_id}/",
+    response_model=MessageSchema,
     summary="Delete a movie by ID",
     description="Delete a specific movie from the database by its unique ID."
     "If the movie exists, it will be deleted. If it does not exist, "
@@ -2531,36 +2534,46 @@ async def get_movie_by_id(
                 }
             },
         },
+        500: {
+            "description": "Internal Server Error - An error occurred during movie deletion.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "An error occurred during movie deletion."}
+                }
+            },
+        },
     },
-    status_code=204,
 )
 async def delete_movie_by_id(
     movie_id: int,
     current_user: UserModel = ModeratorOrAdmin,
     db: AsyncSession = Depends(get_db),
-) -> None:
+) -> MessageSchema:
     """
     Delete a specific movie by its ID.
 
     Only users with moderator or admin privileges can perform this action.
 
-    This function deletes a movie identified by its unique ID.
-    If the movie does not exist, a 404 error is raised.
+    This function deletes a movie identified by its unique ID,
+    if the movie exists in any user's cart, it will also be removed from the cart.
 
     Args:
         movie_id (int) The unique identifier of the movie to delete.
-        current_user: (UserModel) Get current_user.
         current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
-    Return:
-        None: A response indicating the successful deletion of the movie.
+    Returns:
+        MessageSchema:
+            - message: Movie deleted successfully. This movie is present in the shopping carts of
+        the following users: (list of users emails).
+            - message: Movie deleted successfully.
 
     Raises:
         HTTPException:
             - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 403 Forbidden - User does not have enough permissions.
             - 404 Not found error if the movie with the given ID is not found.
+            - 500 Internal Server Error - An error occurred during movie deletion.
     """
     stmt = select(MovieModel).where(MovieModel.id == movie_id)
     result = await db.execute(stmt)
@@ -2571,8 +2584,36 @@ async def delete_movie_by_id(
             status_code=404, detail="Movie with the given ID was not found."
         )
 
-    await db.delete(movie)
-    await db.commit()
+    stmt = (
+        select(CartItemModel)
+        .options(joinedload(CartItemModel.cart).joinedload(CartModel.user))
+        .where(CartItemModel.movie_id == movie_id)
+    )
+    result = await db.execute(stmt)
+    cart_items = result.unique().scalars().all()
+
+    affected_users = [cart_item.cart.user.email for cart_item in cart_items]
+
+    try:
+        if cart_items:
+            stmt = delete(CartItemModel).where(CartItemModel.movie_id == movie_id)
+            await db.execute(stmt)
+        await db.delete(movie)
+        await db.commit()
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during movie deletion.",
+        ) from e
+
+    if affected_users:
+        return MessageSchema(
+            message=f"Movie deleted successfully. "
+            f"This movie is present in the shopping carts of "
+            f"the following users: {affected_users}"
+        )
+    return MessageSchema(message="Movie deleted successfully")
 
 
 @router.post(
@@ -2683,7 +2724,7 @@ async def create_movie_reaction(
             await db.delete(reaction)
             await db.commit()
 
-            return MessageSchema(massage="Reaction was successfully deleted.")
+            return MessageSchema(message="Reaction was successfully deleted.")
 
         elif reaction is None:
             reaction = MovieReactionModel(
@@ -3405,7 +3446,7 @@ async def create_comment_reaction(
             await db.commit()
 
             return MessageSchema(
-                massage="Reaction to a comment was successfully deleted."
+                message="Reaction to a comment was successfully deleted."
             )
 
         elif reaction is None:
