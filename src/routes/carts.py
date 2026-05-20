@@ -13,7 +13,7 @@ from src.schemas import (
 )
 from src.database.session_sqlite import get_sqlite_db as get_db
 from src.models.movies import MovieModel
-from src.models import UserModel
+from src.models import UserModel, OrderItemModel, OrderModel
 from src.models.carts import CartModel, CartItemModel
 from src.security.permissions import AnyAuthenticatedUser
 
@@ -27,6 +27,12 @@ oauth2_scheme = HTTPBearer()
     summary="Create a new cart item",
     description="Add movie to current user's cart",
     responses={
+        400: {
+            "description": "Bad request - Movie already purchased",
+            "content": {
+                "application/json": {"example": {"detail": "Movie already purchased."}}
+            },
+        },
         401: {
             "description": "Unauthorized - Token issues or user not found.",
             "content": {
@@ -115,6 +121,7 @@ async def create_cart_item(
 
     Raises:
         HTTPException:
+            - 400 Bad Request if the movie already purchased.
             - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 403 Forbidden - User does not have enough permissions.
             - 409 Conflict if a cart item with the same movie_id and user_id exists.
@@ -148,6 +155,24 @@ async def create_cart_item(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An error occurred during user's cart creating.",
             ) from e
+
+    stmt = (
+        select(OrderItemModel.movie_id)
+        .join(OrderItemModel.order)
+        .where(
+            OrderModel.user_id == current_user.id,
+            OrderModel.status == "paid",
+            OrderItemModel.movie_id == movie_id,
+        )
+    )
+    result = await db.execute(stmt)
+    purchased = result.scalar_one_or_none()
+
+    if purchased:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Movie already purchased",
+        )
 
     stmt = select(CartItemModel).where(
         CartItemModel.movie_id == movie_id,
