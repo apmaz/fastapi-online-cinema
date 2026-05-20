@@ -24,6 +24,7 @@ class BaseAppSettings(BaseSettings):
     PASSWORD_RESET_COMPLETE_TEMPLATE_NAME: str = "password_reset_complete.html"
     REPLY_COMMENT_TEMPLATE_NAME: str = "reply_comment.html"
     LIKE_COMMENT_TEMPLATE_NAME: str = "like_comment.html"
+    REMOVE_ITEM_FROM_ORDER_TEMPLATE_NAME: str = "remove_item_from_order.html"
 
     MAILHOG_API_PORT: int = os.getenv("MAILHOG_API_PORT", 8025)
 

@@ -25,6 +25,7 @@ class EmailSender(EmailSenderInterface):
         password_complete_email_template_name: str,
         reply_comment_template_name: str,
         like_comment_template_name: str,
+        remove_item_from_order_template_name: str,
     ):
         self._hostname = hostname
         self._port = port
@@ -41,6 +42,9 @@ class EmailSender(EmailSenderInterface):
         )
         self._reply_comment_template_name = reply_comment_template_name
         self._like_comment_template_name = like_comment_template_name
+        self._remove_item_from_order_template_name = (
+            remove_item_from_order_template_name
+        )
 
         self._env = Environment(loader=FileSystemLoader(template_dir))
 
@@ -174,4 +178,24 @@ class EmailSender(EmailSenderInterface):
             sender_user_email=sender_user_email,
         )
         subject = "You got a like to your comment"
+        await self._send_email(email, subject, html_content)
+
+    async def notify_item_remove_from_order(
+        self,
+        email: str,
+        movies_id: dict,
+    ) -> None:
+        """
+         Asynchronously send an email notification about remove item (s) from order.
+
+        Args:
+            email (str): The recipient's email address.
+            movies_id (dict): A dict of movies ids.
+        """
+        template = self._env.get_template(self._remove_item_from_order_template_name)
+        html_content = template.render(
+            email=email,
+            movies_id=movies_id,
+        )
+        subject = f"Information about your order"
         await self._send_email(email, subject, html_content)

@@ -6,7 +6,7 @@ from typing import List
 from sqlalchemy import Integer, ForeignKey, DateTime, func, Enum, Numeric
 from sqlalchemy.orm import Mapped, relationship, mapped_column
 
-from src.models import Base, MovieModel
+from src.models import Base, MovieModel, UserModel
 
 
 class StatusOrderEnum(str, enum.Enum):
@@ -33,6 +33,8 @@ class OrderModel(Base):
     order_items: Mapped[List["OrderItemModel"]] = relationship(
         back_populates="order", cascade="all, delete-orphan"
     )
+
+    user: Mapped[UserModel] = relationship(back_populates="orders", uselist=False)
 
     def __repr__(self):
         return (

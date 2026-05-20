@@ -1,0 +1,80 @@
+<html lang="en">
+<head>
+  <title>Information about your order</title>
+</head>
+
+<body style="margin: 0; padding: 0; background-color: #f4f4f4; font-family: Arial, sans-serif;">
+
+<div style="
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    padding: 20px;
+    max-width: 480px;
+    margin: 40px auto;
+    background-color: #ffffff;
+    color: #333333;
+">
+
+  <h2 style="
+      color: #4CAF50;
+      text-align: center;
+      margin: 0 0 20px;
+      font-size: 24px;
+      font-weight: bold;
+  ">
+    Information about your order
+  </h2>
+
+  <p style="margin: 10px 0 20px; line-height: 1.6; font-size: 16px;">
+    The following movies were excluded from your order due to availability or purchase restrictions.
+  </p>
+
+  {% if movies_id.not_exist_movies_IDs %}
+  <div style="margin-bottom: 18px;">
+    <p style="margin: 0 0 6px; font-size: 16px; font-weight: bold; color: #d32f2f;">
+      Movies not found (ID):
+    </p>
+
+    <p style="margin: 0; line-height: 1.6; font-size: 16px;">
+      {{ movies_id.not_exist_movies_IDs | join(', ') }}
+    </p>
+  </div>
+  {% endif %}
+
+  {% if movies_id.paid_movies_IDs %}
+  <div style="margin-bottom: 18px;">
+    <p style="margin: 0 0 6px; font-size: 16px; font-weight: bold; color: #d32f2f;">
+      Already purchased movies (ID):
+    </p>
+
+    <p style="margin: 0; line-height: 1.6; font-size: 16px;">
+      {{ movies_id.paid_movies_IDs | join(', ') }}
+    </p>
+  </div>
+  {% endif %}
+
+  {% if movies_id.pending_movies_IDs %}
+  <div style="margin-bottom: 18px;">
+    <p style="margin: 0 0 6px; font-size: 16px; font-weight: bold; color: #d32f2f;">
+      Pending movies (ID):
+    </p>
+
+    <p style="margin: 0; line-height: 1.6; font-size: 16px;">
+      {{ movies_id.pending_movies_IDs | join(', ') }}
+    </p>
+  </div>
+  {% endif %}
+
+  <p style="margin: 20px 0 10px;">
+    Regards,
+  </p>
+
+  <p style="margin: 0; font-style: italic; color: #4CAF50;">
+    The APM team
+  </p>
+
+</div>
+
+</body>
+</html>

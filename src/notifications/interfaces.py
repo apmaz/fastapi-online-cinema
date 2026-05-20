@@ -82,3 +82,14 @@ class EmailSenderInterface(ABC):
             sender_user_email (str): The sender's email address.
         """
         pass
+
+    @abstractmethod
+    async def notify_item_remove_from_order(self, email: str, movies_id: dict) -> None:
+        """
+        Asynchronously send an email notification about remove item (s) from order.
+
+        Args:
+            email (str): The recipient's email address.
+            movies_id (dict): A dict of movies ids.
+        """
+        pass

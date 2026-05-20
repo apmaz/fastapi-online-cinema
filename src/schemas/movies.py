@@ -309,6 +309,12 @@ class MovieListResponseSchema(BaseModel):
     }
 
 
+class MovieShortSchema(BaseModel):
+    name: str
+
+    model_config = {"from_attributes": True}
+
+
 class MovieReactionDetailSchema(BaseModel):
     id: int
     user_id: int

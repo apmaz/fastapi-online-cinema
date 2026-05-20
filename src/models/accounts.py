@@ -26,6 +26,7 @@ if TYPE_CHECKING:
         CommentModel,
         CommentReactionModel,
         FavoriteMovieModel,
+        OrderModel,
     )
 
 from src.validators import accounts as validators
@@ -130,6 +131,8 @@ class UserModel(Base):
     )
 
     cart: Mapped[CartModel] = relationship(back_populates="user", uselist=False)
+
+    orders: Mapped[List["OrderModel"]] = relationship(back_populates="user")
 
     def __repr__(self):
         return (
