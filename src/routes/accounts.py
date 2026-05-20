@@ -729,7 +729,7 @@ async def change_password(
 
 
 @router.post(
-    "/password-reset/request/",
+    "/reset-password/request/",
     response_model=MessageResponseSchema,
     summary="Request Password Reset Token",
     description=(
@@ -779,7 +779,7 @@ async def request_password_reset_token(
     password_reset_complete_link = (
         f"http://127.0.0.1:8000"
         f"{settings.API_VERSION_PREFIX}"
-        f"/accounts/password-reset-complete/"
+        f"/accounts/reset-password/complete/"
     )
 
     await email_sender.send_password_reset_email(

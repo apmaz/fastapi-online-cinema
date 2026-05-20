@@ -17,18 +17,18 @@ app.include_router(
 )
 app.include_router(
     movies_router,
-    prefix=f"{settings.API_VERSION_PREFIX}/cinema",
+    prefix=f"{settings.API_VERSION_PREFIX}",
     tags=["movies"],
 )
 
 app.include_router(
     carts_router,
-    prefix=f"{settings.API_VERSION_PREFIX}/cinema/cart",
+    prefix=f"{settings.API_VERSION_PREFIX}/carts",
     tags=["carts"],
 )
 
 app.include_router(
     orders_router,
-    prefix=f"{settings.API_VERSION_PREFIX}/cinema/orders",
+    prefix=f"{settings.API_VERSION_PREFIX}/orders",
     tags=["orders"],
 )
