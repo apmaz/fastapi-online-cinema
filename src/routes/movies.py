@@ -2083,7 +2083,7 @@ async def create_movie(
 
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(status_code=400, detail="Invalid input data.")
+        raise HTTPException(status_code=400, detail=f"Invalid input data.")
 
 
 @router.patch(

@@ -15,6 +15,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, relationship, mapped_column, validates
 
+from src.models.payments import PaymentModel
 from src.models import Base
 
 from typing import TYPE_CHECKING
@@ -133,6 +134,8 @@ class UserModel(Base):
     cart: Mapped[CartModel] = relationship(back_populates="user", uselist=False)
 
     orders: Mapped[List["OrderModel"]] = relationship(back_populates="user")
+
+    payments: Mapped[List["PaymentModel"]] = relationship(back_populates="user")
 
     def __repr__(self):
         return (

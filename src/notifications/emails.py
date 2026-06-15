@@ -26,6 +26,11 @@ class EmailSender(EmailSenderInterface):
         reply_comment_template_name: str,
         like_comment_template_name: str,
         remove_item_from_order_template_name: str,
+        order_payment_mismatch_refund_template_name: str,
+        order_payment_success_template_name: str,
+        order_payment_failed_template_name: str,
+        order_payment_expired_template_name: str,
+        order_payment_refund_template_name: str,
     ):
         self._hostname = hostname
         self._port = port
@@ -45,7 +50,13 @@ class EmailSender(EmailSenderInterface):
         self._remove_item_from_order_template_name = (
             remove_item_from_order_template_name
         )
-
+        self._order_payment_mismatch_refund_template_name = (
+            order_payment_mismatch_refund_template_name
+        )
+        self._order_payment_success_template_name = order_payment_success_template_name
+        self._order_payment_failed_template_name = order_payment_failed_template_name
+        self._order_payment_expired_template_name = order_payment_expired_template_name
+        self._order_payment_refund_template_name = order_payment_refund_template_name
         self._env = Environment(loader=FileSystemLoader(template_dir))
 
     async def _send_email(
@@ -197,5 +208,148 @@ class EmailSender(EmailSenderInterface):
             email=email,
             movies_id=movies_id,
         )
-        subject = f"Information about your order"
+        subject = "Information about your order"
+        await self._send_email(email, subject, html_content)
+
+    async def notify_order_payment_mismatch_refund(
+        self,
+        order_id: int,
+        refund_amount: int,
+        order_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's payment was
+        refunded because the payment amount did not match the order amount.
+
+        Args:
+            order_id (int): The order's id.
+            refund_amount (int): The refund amount.
+            order_amount: (int) The order amount.
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        template = self._env.get_template(
+            self._order_payment_mismatch_refund_template_name
+        )
+        html_content = template.render(
+            order_id=order_id,
+            refund_amount=refund_amount,
+            order_amount=order_amount,
+            currency=currency,
+            email=email,
+        )
+        subject = "Your payment has been refunded"
+        await self._send_email(email, subject, html_content)
+
+    async def notify_order_payment_success(
+        self,
+        order_id: int,
+        payment_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was successful.
+
+        Args:
+            order_id (int): The order's id.
+            payment_amount (int): The payment amount.
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        template = self._env.get_template(self._order_payment_success_template_name)
+        html_content = template.render(
+            order_id=order_id,
+            payment_amount=payment_amount,
+            currency=currency,
+            email=email,
+        )
+        subject = "Payment successful"
+        await self._send_email(email, subject, html_content)
+
+    async def notify_order_payment_failed(
+        self,
+        order_id: int,
+        order_total_amount: int,
+        currency: str,
+        error_message: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was failed.
+
+        Args:
+            order_id (int): The order's id.
+            order_total_amount (int): The order total amount.
+            currency (str): The currency of amount.
+            error_message (str): The error message.
+            email (str): The recipient's email address.
+        """
+        template = self._env.get_template(self._order_payment_failed_template_name)
+        html_content = template.render(
+            order_id=order_id,
+            order_total_amount=order_total_amount,
+            currency=currency,
+            error_message=error_message,
+            email=email,
+        )
+        subject = "Payment was failed"
+        await self._send_email(email, subject, html_content)
+
+    async def notify_order_payment_expired(
+        self,
+        order_id: int,
+        payment_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was expired.
+
+        Args:
+            order_id (int): The order's id.
+            payment_amount (int): The payment amount..
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        template = self._env.get_template(self._order_payment_expired_template_name)
+        html_content = template.render(
+            order_id=order_id,
+            payment_amount=payment_amount,
+            currency=currency,
+            email=email,
+        )
+        subject = "Payment was expired"
+        await self._send_email(email, subject, html_content)
+
+    async def notify_order_payment_refund(
+        self,
+        order_id: int,
+        refund_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was refunded.
+
+        Args:
+            order_id (int): The order's id.
+            refund_amount (int): The payment refund amount.
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        template = self._env.get_template(self._order_payment_refund_template_name)
+        html_content = template.render(
+            order_id=order_id,
+            refund_amount=refund_amount,
+            currency=currency,
+            email=email,
+        )
+        subject = "The payment was refunded"
         await self._send_email(email, subject, html_content)

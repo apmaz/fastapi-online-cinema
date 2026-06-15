@@ -1,6 +1,12 @@
 from fastapi import FastAPI
 
-from src.routes import accounts_router, movies_router, carts_router, orders_router
+from src.routes import (
+    accounts_router,
+    movies_router,
+    carts_router,
+    orders_router,
+    payments_router,
+)
 from src.config.dependencies import get_settings
 
 settings = get_settings()
@@ -31,4 +37,10 @@ app.include_router(
     orders_router,
     prefix=f"{settings.API_VERSION_PREFIX}/orders",
     tags=["orders"],
+)
+
+app.include_router(
+    payments_router,
+    prefix=f"{settings.API_VERSION_PREFIX}/payments",
+    tags=["payments"],
 )

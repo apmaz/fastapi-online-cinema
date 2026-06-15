@@ -93,3 +93,107 @@ class EmailSenderInterface(ABC):
             movies_id (dict): A dict of movies ids.
         """
         pass
+
+    @abstractmethod
+    async def notify_order_payment_mismatch_refund(
+        self,
+        order_id: int,
+        refund_amount: int,
+        order_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's payment was
+        refunded because the payment amount did not match the order amount.
+
+        Args:
+            order_id (int): The order's id.
+            refund_amount (int): The refund amount.
+            order_amount (int): The order amount.
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        pass
+
+    @abstractmethod
+    async def notify_order_payment_success(
+        self,
+        order_id: int,
+        payment_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was successful.
+
+        Args:
+            order_id (int): The order's id.
+            payment_amount (int): The payment amount.
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        pass
+
+    @abstractmethod
+    async def notify_order_payment_failed(
+        self,
+        order_id: int,
+        order_total_amount: int,
+        currency: str,
+        error_message: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was failed.
+
+        Args:
+            order_id (int): The order's id.
+            order_total_amount (int): The order total amount.
+            currency (str): The currency of amount.
+            error_message (str): The error message.
+            email (str): The recipient's email address.
+        """
+        pass
+
+    @abstractmethod
+    async def notify_order_payment_expired(
+        self,
+        order_id: int,
+        payment_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was expired.
+
+        Args:
+            order_id (int): The order's id.
+            payment_amount (int): The payment amount.
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        pass
+
+    @abstractmethod
+    async def notify_order_payment_refund(
+        self,
+        order_id: int,
+        refund_amount: int,
+        currency: str,
+        email: str,
+    ) -> None:
+        """
+        Asynchronously send an email notification that a user's
+        payment was refunded.
+
+        Args:
+            order_id (int): The order's id.
+            refund_amount (int): The payment refund amount.
+            currency (str): The currency of amount.
+            email (str): The recipient's email address.
+        """
+        pass

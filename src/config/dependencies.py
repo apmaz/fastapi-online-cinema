@@ -42,6 +42,11 @@ def get_accounts_email_notificator(
         reply_comment_template_name=settings.REPLY_COMMENT_TEMPLATE_NAME,
         like_comment_template_name=settings.LIKE_COMMENT_TEMPLATE_NAME,
         remove_item_from_order_template_name=settings.REMOVE_ITEM_FROM_ORDER_TEMPLATE_NAME,
+        order_payment_mismatch_refund_template_name=settings.ORDER_PAYMENT_MISMATCH_REFUND_TEMPLATE_NAME,
+        order_payment_success_template_name=settings.ORDER_PAYMENT_SUCCESS_TEMPLATE_NAME,
+        order_payment_failed_template_name=settings.ORDER_PAYMENT_FAILED_TEMPLATE_NAME,
+        order_payment_expired_template_name=settings.ORDER_PAYMENT_EXPIRED_TEMPLATE_NAME,
+        order_payment_refund_template_name=settings.ORDER_PAYMENT_REFUND_TEMPLATE_NAME,
     )
 
 

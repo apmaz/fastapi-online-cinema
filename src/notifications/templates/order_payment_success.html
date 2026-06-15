@@ -1,0 +1,39 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Payment Successful</title>
+</head>
+
+<body style="margin:0; padding:0; background-color:#f4f4f4; font-family:Arial, sans-serif;">
+
+  <div style="border:1px solid #e0e0e0; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.1);
+              padding:24px; max-width:480px; margin:40px auto; background-color:#ffffff; color:#333333;">
+
+    <h2 style="color:#2e7d32; text-align:center; margin:0 0 20px; font-size:24px; font-weight:bold;">
+      Payment successful
+    </h2>
+
+    <p style="margin:10px 0; line-height:1.6; font-size:16px;">
+      Your payment of <strong>{{ payment_amount }} {{ currency }}</strong> for order ID: <strong>{{ order_id }}</strong> has been successfully processed.
+    </p>
+
+    <p style="margin:10px 0 20px; line-height:1.6; font-size:16px;">
+      Your order has been confirmed.
+    </p>
+
+
+    <p style="margin:20px 0 10px; line-height:1.6; font-size:14px; color:#666;">
+      If you did not expect this message, you can safely ignore it.
+    </p>
+
+    <p style="margin: 20px 0 10px; line-height: 1.6; font-size: 10px;">
+    Regards,
+  </p>
+  <p style="margin: 0; font-style: italic; font-size: 10px; color: #4CAF50;">
+     The APM team
+  </p>
+
+  </div>
+
+</body>
+</html>

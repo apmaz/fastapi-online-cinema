@@ -8,6 +8,7 @@ load_dotenv()
 
 
 class BaseAppSettings(BaseSettings):
+    BASE_URL: str = "http://localhost:8000"
     BASE_DIR: Path = Path(__file__).parent.parent
     PATH_TO_DB: str = str(BASE_DIR / "database" / "cinema.db")
     API_VERSION_PREFIX: str = "/api/v1/cinema"
@@ -25,10 +26,22 @@ class BaseAppSettings(BaseSettings):
     REPLY_COMMENT_TEMPLATE_NAME: str = "reply_comment.html"
     LIKE_COMMENT_TEMPLATE_NAME: str = "like_comment.html"
     REMOVE_ITEM_FROM_ORDER_TEMPLATE_NAME: str = "remove_item_from_order.html"
+    ORDER_PAYMENT_MISMATCH_REFUND_TEMPLATE_NAME: str = (
+        "order_payment_mismatch_refund.html"
+    )
+    ORDER_PAYMENT_SUCCESS_TEMPLATE_NAME: str = "order_payment_success.html"
+    ORDER_PAYMENT_FAILED_TEMPLATE_NAME: str = "order_payment_failed.html"
+    ORDER_PAYMENT_EXPIRED_TEMPLATE_NAME: str = "order_payment_expired.html"
+    ORDER_PAYMENT_REFUND_TEMPLATE_NAME: str = "order_payment_refund.html"
 
     MAILHOG_API_PORT: int = os.getenv("MAILHOG_API_PORT", 8025)
 
     LOGIN_TIME_DAYS: int = 17
+
+    STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "test_secret_key")
+    STRIPE_WEBHOOK_SECRET: str = os.getenv(
+        "STRIPE_WEBHOOK_SECRET", "test_webhook_secret"
+    )
 
 
 class Settings(BaseAppSettings):
