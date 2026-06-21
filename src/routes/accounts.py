@@ -21,6 +21,7 @@ from src.models import (
     UserGroupEnum,
     ActivationTokenModel,
     PasswordResetTokenModel,
+    UserProfileModel,
 )
 from src.notifications import EmailSenderInterface
 from src.schemas import (
@@ -105,6 +106,7 @@ async def register_user(
     stmt = select(UserModel).where(UserModel.email == user_data.email)
     result = await db.execute(stmt)
     existing_user = result.scalars().first()
+
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -114,6 +116,7 @@ async def register_user(
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
     result = await db.execute(stmt)
     user_group = result.scalars().first()
+
     if not user_group:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -128,6 +131,8 @@ async def register_user(
         )
         db.add(new_user)
         await db.flush()
+
+        new_user.profile = UserProfileModel()
 
         activation_token = ActivationTokenModel(user_id=new_user.id)
         db.add(activation_token)

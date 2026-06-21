@@ -1,7 +1,7 @@
 from pydantic import BaseModel, field_validator
 from pydantic import EmailStr
 
-from models import UserGroupEnum
+from src.models import UserGroupEnum
 from src.validators import accounts as account_validator
 
 

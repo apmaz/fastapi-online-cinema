@@ -1,6 +1,6 @@
 from __future__ import annotations
 import enum
-from datetime import datetime, date, timezone, timedelta
+from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from sqlalchemy import (
     Enum,
@@ -9,13 +9,10 @@ from sqlalchemy import (
     DateTime,
     func,
     ForeignKey,
-    Date,
-    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, relationship, mapped_column, validates
 
-from src.models.payments import PaymentModel
 from src.models import Base
 
 from typing import TYPE_CHECKING
@@ -28,6 +25,8 @@ if TYPE_CHECKING:
         CommentReactionModel,
         FavoriteMovieModel,
         OrderModel,
+        PaymentModel,
+        UserProfileModel,
     )
 
 from src.validators import accounts as validators
@@ -39,11 +38,6 @@ class UserGroupEnum(str, enum.Enum):
     USER = "user"
     MODERATOR = "moderator"
     ADMIN = "admin"
-
-
-class GenderEnum(str, enum.Enum):
-    MAN = "man"
-    WOMAN = "woman"
 
 
 class UserGroupModel(Base):
@@ -170,33 +164,6 @@ class UserModel(Base):
         user = cls(email=email, group_id=group_id)
         user.password = raw_password
         return user
-
-
-class UserProfileModel(Base):
-    __tablename__ = "user_profiles"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    first_name: Mapped[Optional[str]] = mapped_column(String(255))
-    last_name: Mapped[Optional[str]] = mapped_column(String(255))
-    avatar: Mapped[Optional[str]] = mapped_column(String(255))
-    gender: Mapped[Optional[GenderEnum]] = mapped_column(Enum(GenderEnum))
-    date_of_birth: Mapped[Optional[date]] = mapped_column(Date)
-    info: Mapped[Optional[str]] = mapped_column(Text)
-
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
-    )
-    user: Mapped[UserModel] = relationship("UserModel", back_populates="profile")
-
-    __table_args__ = (UniqueConstraint("user_id"),)
-
-    def __repr__(self):
-        return (
-            f"<UserProfile(id={self.id}, first_name={self.first_name}, last_name={self.last_name}, "
-            f"gender={self.gender}, date_of_birth={self.date_of_birth})>"
-        )
 
 
 class TokenBaseModel(Base):

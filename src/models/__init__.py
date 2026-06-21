@@ -3,9 +3,7 @@ from src.models.accounts import (
     UserModel,
     UserGroupModel,
     UserGroupEnum,
-    GenderEnum,
     ActivationTokenModel,
-    UserProfileModel,
     PasswordResetTokenModel,
     RefreshTokenModel,
 )
@@ -34,3 +32,4 @@ from src.models.payments import (
     StatusRefundEnum,
     RefundModel,
 )
+from src.models.profiles import GenderEnum, UserProfileModel

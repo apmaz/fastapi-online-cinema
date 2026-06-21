@@ -6,6 +6,7 @@ from src.routes import (
     carts_router,
     orders_router,
     payments_router,
+    profiles_router,
 )
 from src.config.dependencies import get_settings
 
@@ -21,6 +22,13 @@ app.include_router(
     prefix=f"{settings.API_VERSION_PREFIX}/accounts",
     tags=["accounts"],
 )
+
+app.include_router(
+    profiles_router,
+    prefix=f"{settings.API_VERSION_PREFIX}/profiles",
+    tags=["profiles"],
+)
+
 app.include_router(
     movies_router,
     prefix=f"{settings.API_VERSION_PREFIX}",

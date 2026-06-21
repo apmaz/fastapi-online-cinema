@@ -75,3 +75,4 @@ from src.schemas.payments import (
     PaymentDetailSchema,
     PaymentListSchema,
 )
+from src.schemas.profiles import UserProfileResponseSchema
