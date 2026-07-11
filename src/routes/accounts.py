@@ -237,7 +237,7 @@ async def activate_account(
     if user.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This account is already activated.",
+            detail="User account is already active.",
         )
 
     user.is_active = True
@@ -591,15 +591,17 @@ async def refresh_access_token(
     Raises:
         HTTPException:
             - 400 Bad Request if the token is invalid or expired.
-            - 401 Unauthorized if the refresh token is not found or if the user associated with the token does not exist.
+            - 401 Unauthorized if the refresh token is not found or if the user
+            associated with the token does not exist.
+            - 404 Not found if the user not found.
     """
     try:
         decoded_token = jwt_manager.decode_refresh_token(token_data.refresh_token)
         user_id = decoded_token.get("user_id")
-    except BaseSecurityError as error:
+    except BaseSecurityError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(error),
+            detail="Token has expired.",
         )
 
     stmt = select(RefreshTokenModel).filter_by(token=token_data.refresh_token)
@@ -616,7 +618,7 @@ async def refresh_access_token(
     user = result.scalars().first()
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found.",
         )
 
@@ -706,7 +708,7 @@ async def change_password(
     """
     if not current_user.verify_password(raw_password=data.old_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect old password"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect old password."
         )
     if current_user.verify_password(raw_password=data.new_password):
         raise HTTPException(
@@ -727,7 +729,7 @@ async def change_password(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An error occurred during change password.",
+            detail="An error occurred while changing the password.",
         ) from e
 
     return MessageResponseSchema(message=f"Password changed successfully.")
@@ -743,7 +745,7 @@ async def change_password(
     ),
     status_code=status.HTTP_200_OK,
 )
-async def request_password_reset_token(
+async def request_reset_password(
     data: PasswordResetRequestSchema,
     db: AsyncSession = Depends(get_db),
     email_sender: EmailSenderInterface = Depends(get_accounts_email_notificator),
@@ -776,10 +778,16 @@ async def request_password_reset_token(
             PasswordResetTokenModel.user_id == user.id
         )
     )
-
-    reset_token = PasswordResetTokenModel(user_id=cast(int, user.id))
-    db.add(reset_token)
-    await db.commit()
+    try:
+        reset_token = PasswordResetTokenModel(user_id=cast(int, user.id))
+        db.add(reset_token)
+        await db.commit()
+    except SQLAlchemyError as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while request reset password.",
+        ) from e
 
     password_reset_complete_link = (
         f"http://127.0.0.1:8000"
