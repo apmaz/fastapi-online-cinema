@@ -83,7 +83,7 @@ class UserModel(Base):
         "UserProfileModel", back_populates="user", cascade="all, delete-orphan"
     )
 
-    activation_token: Mapped[List["ActivationTokenModel"]] = relationship(
+    activation_token: Mapped[Optional["ActivationTokenModel"]] = relationship(
         "ActivationTokenModel",
         back_populates="user",
         cascade="all, delete-orphan",
