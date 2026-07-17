@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import Form, UploadFile, File, HTTPException, Depends, APIRouter
 from fastapi.security import HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
@@ -38,7 +38,6 @@ def check_field(
     info: str | None = Form(None),
     avatar: UploadFile | None = File(None),
 ) -> dict:
-
     try:
         fields_data = {}
 
@@ -275,7 +274,7 @@ async def update_user_profile(
     try:
         await db.commit()
         await db.refresh(profile)
-    except IntegrityError:
+    except SQLAlchemyError:
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid input data."
@@ -539,7 +538,7 @@ async def update_user_profile_for_admin(
     try:
         await db.commit()
         await db.refresh(profile)
-    except IntegrityError:
+    except SQLAlchemyError:
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid input data."
