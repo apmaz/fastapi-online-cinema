@@ -1073,6 +1073,7 @@ async def delete_genre_by_id(
 
 @router.post(
     "/stars/",
+    status_code=status.HTTP_201_CREATED,
     response_model=StarCreateResponseSchema,
     summary="Creates a new star",
     description="Creates a new star in the database.",
@@ -1157,7 +1158,7 @@ async def create_star(
     if db_star:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Star with name {star.name} already exists.",
+            detail="Star with the received name already exists.",
         )
 
     try:
@@ -1273,7 +1274,7 @@ async def update_star(
     if not db_star:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Star with id {star_id} not found.",
+            detail="Star with the received ID not found.",
         )
 
     stmt = select(StarModel).where(StarModel.name == star.name)
@@ -1282,7 +1283,7 @@ async def update_star(
     if existing_star_name and existing_star_name.id != star_id:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Star with name {star.name} already exists.",
+            detail="Star with the received name already exists.",
         )
 
     try:
@@ -1381,34 +1382,15 @@ async def get_stars_list(
         for row in rows
     ]
 
-    return StarListResponseSchema(movies=response)
+    return StarListResponseSchema(stars=response)
 
 
 @router.get(
     "/stars/{star_id}/",
     response_model=StarDetailResponseSchema,
-    summary="Get detailed information about a star by ID, with a paginated list of movies that belong to it"
-    "with the ability to search by name, description, actor, director, filter by year and IMDb "
-    "and sort by price, year, votes",
-    description="This endpoint retrieves detailed information about a star by ID, along with "
-    "a paginated list of movies. It supports searching by name, description, actor, "
-    "and director, as well as filtering by year and IMDb rating, and sorting by price, "
-    "year, and votes. Clients can specify the page number and the number of items per page"
-    " using the 'per_page' parameter. The response includes detailed information "
-    "about the genre and the movies that belong to it, as well as the total number of pages "
-    "and items, along with links to the previous and next pages if applicable.",
+    summary="Get star details by ID with a list of their movies",
+    description="Returns detailed information about a star and the list of movies they appeared in.",
     responses={
-        400: {
-            "description": "Bad Request - Invalid 'sort_by' value.",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "detail": "Invalid 'sort_by' value. "
-                        "Please enter one of correct value (price, year, votes)."
-                    }
-                }
-            },
-        },
         401: {
             "description": "Unauthorized - Token issues or user not found",
             "content": {
@@ -1448,46 +1430,16 @@ async def get_stars_list(
 )
 async def get_star_by_id(
     star_id: int,
-    page: int = Query(1, ge=1, description="Page number (1-based index)"),
-    per_page: int = Query(10, ge=1, le=20, description="Number of items per page"),
-    name: str | None = Query(default=None, description="Search by movie name."),
-    description: str | None = Query(
-        default=None, description="Search by description movie."
-    ),
-    actor: str | None = Query(default=None, description="Search by actors."),
-    director: str | None = Query(default=None, description="Search by director."),
-    year: int | None = Query(default=None, description="Filter by year."),
-    imdb: float | None = Query(default=None, description="Filter by IMDb."),
-    sort_by: str | None = Query(
-        default=None, description="Sort by price, year and votes fields."
-    ),
     current_user: UserModel = AnyAuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> StarDetailResponseSchema:
     """
-    Retrieves detailed information about a star by ID, with a paginated list of movies
-    that belong to it with the ability to search by name, description, actor, director,
-    filter by year and IMDb and sort by price, year, votes.
+    Returns detailed information about a star and the list of movies they appeared in.
 
     Only authenticated users can perform this action.
 
-    This function retrieves detailed information about a star, with a paginated list of movies
-    that belong to it with the ability to search by name, description, actor, director, filter
-    by year and IMDb and sort by price, year, votes, allowing the client to specify the page number
-    and the number of items per page. It calculates the total pages and provides links to the
-    previous and next pages when applicable.
-
     Args:
         star_id (int) The unique identifier of the star.
-        page (int) The page number to retrieve (1-based index, must be >= 1).
-        per_page (int) The number of items to display per page (must be between 1 and 20).
-        name (str) The name of the movie.
-        description (str) The description of the movie.
-        actor (str) The actor of the movie.
-        director (str) The director of the movie.
-        year (int) Release year of the movie.
-        imdb (float) The imdb score of the movie.
-        sort_by (str) The field for sorting by price, year, votes.
         current_user (UserModel): Authenticated user with required permissions.
         db (AsyncSession): The asynchronous database session.
 
@@ -1497,13 +1449,11 @@ async def get_star_by_id(
 
     Raises:
         HTTPException:
-            - 400 Invalid input error if invalid input 'sort_by' value.
             - 401 Unauthorized if token has expired or invalid or user does not exist.
             - 403 Forbidden - User does not have enough permissions.
             - 404 Not Found - Star with the given ID was not found.
     """
-
-    stmt = select(GenreModel).where(GenreModel.id == star_id)
+    stmt = select(StarModel).where(StarModel.id == star_id)
     result = await db.execute(stmt)
     star = result.scalars().first()
 
@@ -1513,86 +1463,23 @@ async def get_star_by_id(
             detail="Star with the given ID was not found.",
         )
 
-    offset = (page - 1) * per_page
-    filter_condition = []
-
-    if name:
-        filter_condition.append(MovieModel.name.ilike(f"%{name}%"))
-
-    if description:
-        filter_condition.append(MovieModel.description.ilike(f"%{description}%"))
-
-    if actor:
-        filter_condition.append(
-            MovieModel.stars.any(StarModel.name.ilike(f"%{actor}%"))
+    stmt = (
+        select(MovieModel)
+        .options(
+            selectinload(MovieModel.stars),
+            selectinload(MovieModel.directors),
+            selectinload(MovieModel.genres),
         )
-
-    if director:
-        filter_condition.append(
-            MovieModel.directors.any(DirectorModel.name.ilike(f"%{director}%"))
-        )
-
-    if year:
-        filter_condition.append(MovieModel.year == year)
-
-    if imdb:
-        filter_condition.append(MovieModel.imdb >= imdb)
-
-    count_stmt = select(func.count(MovieModel.id)).where(
-        MovieModel.stars.any(StarModel.id == star_id)
+        .where(MovieModel.stars.any(StarModel.id == star_id))
     )
 
-    if filter_condition:
-        count_stmt = count_stmt.where(*filter_condition)
-
-    total_items = (await db.execute(count_stmt)).scalar() or 0
-    allow_sort_field = ("price", "year", "votes")
-
-    if sort_by:
-        if sort_by not in allow_sort_field:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid 'sort_by' value. "
-                "Please enter one of correct value (price, year, votes).",
-            )
-        order_by = MovieModel.default_order_by(attr=sort_by, order_by="asc")
-    else:
-        order_by = MovieModel.default_order_by(attr="id", order_by="asc")
-
-    stmt = select(MovieModel)
-    if order_by:
-        stmt = stmt.order_by(*order_by)
-
-    if filter_condition:
-        stmt = stmt.where(*filter_condition)
-
-    stmt = stmt.options(
-        selectinload(MovieModel.stars),
-        selectinload(MovieModel.directors),
-        selectinload(MovieModel.genres),
-    ).where(MovieModel.stars.any(StarModel.id == star_id))
-
-    stmt = stmt.offset(offset).limit(per_page)
     movies = (await db.execute(stmt)).scalars().unique().all()
 
     movie_list = [MovieListItemSchema.model_validate(movie) for movie in movies]
-    total_pages = (total_items + per_page - 1) // per_page
     response = StarDetailResponseSchema(
         star_id=star.id,
         star_name=star.name,
         movies=movie_list,
-        prev_page=(
-            f"/cinema/stars/{star_id}/?page={page - 1}&per_page={per_page}"
-            if page > 1
-            else None
-        ),
-        next_page=(
-            f"/cinema/stars/{star_id}/?page={page + 1}&per_page={per_page}"
-            if page < total_pages
-            else None
-        ),
-        total_pages=total_pages,
-        total_items=total_items,
     )
 
     return response
@@ -1674,7 +1561,7 @@ async def delete_star_by_id(
     if not db_star:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Star with id {star_id} not found.",
+            detail="Star with the given ID was not found.",
         )
 
     await db.delete(db_star)

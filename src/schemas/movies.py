@@ -161,17 +161,13 @@ class StarItemSchema(StarBaseSchema):
 
 
 class StarListResponseSchema(BaseModel):
-    movies: list["StarItemSchema"]
+    stars: list["StarItemSchema"]
 
 
 class StarDetailResponseSchema(BaseModel):
     star_id: int
     star_name: str
     movies: List["MovieListItemSchema"]
-    prev_page: Optional[str]
-    next_page: Optional[str]
-    total_pages: int
-    total_items: int
 
     model_config = {
         "from_attributes": True,
