@@ -47,7 +47,7 @@ class DirectorItemSchema(DirectorBaseSchema):
 
 
 class DirectorListResponseSchema(BaseModel):
-    movies: list[DirectorItemSchema]
+    directors: list[DirectorItemSchema]
 
     model_config = {"from_attributes": True}
 
@@ -56,10 +56,6 @@ class DirectorDetailResponseSchema(BaseModel):
     director_id: int
     director_name: str
     movies: List["MovieListItemSchema"]
-    prev_page: Optional[str]
-    next_page: Optional[str]
-    total_pages: int
-    total_items: int
 
     model_config = {
         "from_attributes": True,
