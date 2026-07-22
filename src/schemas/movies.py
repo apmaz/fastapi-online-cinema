@@ -104,7 +104,7 @@ class GenreItemSchema(GenreBaseSchema):
 
 
 class GenreListResponseSchema(BaseModel):
-    movies: list[GenreItemSchema]
+    genres: list[GenreItemSchema]
 
     model_config = {"from_attributes": True}
 
@@ -113,10 +113,6 @@ class GenreDetailResponseSchema(BaseModel):
     genre_id: int
     genre_name: str
     movies: List["MovieListItemSchema"]
-    prev_page: Optional[str]
-    next_page: Optional[str]
-    total_pages: int
-    total_items: int
 
     model_config = {
         "from_attributes": True,
