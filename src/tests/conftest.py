@@ -102,7 +102,6 @@ async def db_session():
     """
     async with get_sqlite_db_contextmanager() as session:
         yield session
-        yield session
 
 
 @pytest_asyncio.fixture(scope="function")
