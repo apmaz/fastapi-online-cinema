@@ -7,10 +7,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
-from models import GenderEnum
 from src.config.dependencies import get_s3_storage_client
 from src.exceptions import S3FileUploadError
-from src.models import UserModel, UserProfileModel
+from src.models import UserModel, UserProfileModel, GenderEnum
 from src.schemas import UserProfileResponseSchema
 from src.security.permissions import AnyAuthenticatedUser, AdminOnly
 from src.storages import S3StorageInterface
