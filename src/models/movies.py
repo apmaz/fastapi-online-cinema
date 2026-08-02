@@ -311,7 +311,7 @@ class CommentReactionModel(Base):
 
     value: Mapped[ReactionEnum] = mapped_column(Enum(ReactionEnum))
 
-    ___table_args__ = (
+    __table_args__ = (
         UniqueConstraint("user_id", "comment_id", name="unique_user_comment_reaction"),
     )
 
