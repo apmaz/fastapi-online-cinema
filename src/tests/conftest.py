@@ -20,6 +20,7 @@ from src.security.interfaces import JWTAuthManagerInterface
 from src.security.token_manager import JWTAuthManager
 from src.tests.doubles.fakes.storage import FakeS3Storage
 from src.tests.doubles.stubs.emails import StubEmailSender
+from src.tests.factories.test_factories import create_movies_for_test_in_db
 
 
 def pytest_configure(config):
@@ -136,4 +137,16 @@ async def seed_user_groups(db_session: AsyncSession):
     groups = [{"name": group.value} for group in UserGroupEnum]
     await db_session.execute(insert(UserGroupModel).values(groups))
     await db_session.commit()
+    yield db_session
+
+
+@pytest_asyncio.fixture(scope="function")
+async def seed_database(db_session):
+    """
+    Create test data in the database.
+    Args:
+        db_session: AsyncSession
+    """
+    await create_movies_for_test_in_db(db_session)
+
     yield db_session
