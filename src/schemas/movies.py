@@ -420,6 +420,8 @@ class RatingCreateResponseSchema(BaseModel):
     movie_id: int
     rating: int = Field(..., ge=1, le=10)
     created_at: datetime
+    updated_at: datetime
+
 
     model_config = {
         "from_attributes": True,
