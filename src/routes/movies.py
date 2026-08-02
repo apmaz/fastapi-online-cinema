@@ -2742,8 +2742,7 @@ async def update_comment(
          - 500 Internal Server Error - An error occurred during comment updating.
     """
     stmt = select(CommentModel).where(
-        CommentModel.id == comment_id, CommentModel.user_id == current_user.id
-    )
+        CommentModel.id == comment_id)
     result = await db.execute(stmt)
     comment = result.scalars().first()
 
@@ -2751,6 +2750,12 @@ async def update_comment(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Comment with the given ID was not found.",
+        )
+
+    elif comment.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot update this comment.",
         )
 
     try:
@@ -2835,7 +2840,7 @@ async def delete_comment_by_id(
     """
 
     stmt = select(CommentModel).where(
-        CommentModel.id == comment_id, CommentModel.user_id == current_user.id
+        CommentModel.id == comment_id
     )
     result = await db.execute(stmt)
     comment = result.scalars().first()
@@ -2844,6 +2849,12 @@ async def delete_comment_by_id(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Comment with the given ID was not found.",
+        )
+
+    elif comment.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot delete this comment.",
         )
 
     await db.delete(comment)
@@ -2955,12 +2966,12 @@ async def get_movie_comments_list(
     response = CommentListResponseSchema(
         comments=comments_list,
         prev_page=(
-            f"/movies/{movie_id}/comments/?page={page - 1}&per_page={per_page}"
+            f"/cinema/movies/{movie_id}/comments/?page={page - 1}&per_page={per_page}"
             if page > 1
             else None
         ),
         next_page=(
-            f"/movies/{movie_id}/comments/?page={page + 1}&per_page={per_page}"
+            f"/cinema/movies/{movie_id}/comments/?page={page + 1}&per_page={per_page}"
             if page < total_pages
             else None
         ),
@@ -3817,9 +3828,20 @@ async def create_movie_rating(
             },
         },
         404: {
-            "description": "Rating was not found.",
+            "description": "Movie or rating was not found.",
             "content": {
-                "application/json": {"example": {"detail": "Rating was not found."}}
+                "application/json": {
+                    "examples": {
+                        "movie_not_found": {
+                            "summary": "Movie was not found",
+                            "value": {"detail": "Movie was not found"},
+                        },
+                        "rating_not_found": {
+                            "summary": "Rating was not found",
+                            "value": {"detail": "Rating was not found"},
+                        },
+                    },
+                },
             },
         },
         500: {
@@ -3861,9 +3883,19 @@ async def update_movie_rating(
             HTTPException:
                 - 401 Unauthorized: If the token is expired, invalid, or the user does not exist.
                 - 403 Forbidden - User does not have enough permissions.
-                - 404 Not Found: If the rating is not found.
+                - 404 Not Found: If the movie or the rating is not found.
                 - 500 Internal Server Error: If an error occurs while updating the rating.
     """
+    stmt = select(MovieModel).where(MovieModel.id == movie_id)
+    result = await db.execute(stmt)
+    movie = result.scalar_one_or_none()
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie was not found.",
+        )
+
     stmt = select(RatingMovieModel).where(
         RatingMovieModel.user_id == current_user.id,
         RatingMovieModel.movie_id == movie_id,
@@ -3923,9 +3955,20 @@ async def update_movie_rating(
             },
         },
         404: {
-            "description": "Rating was not found.",
+            "description": "Movie or rating was not found.",
             "content": {
-                "application/json": {"example": {"detail": "Rating was not found."}},
+                "application/json": {
+                    "examples": {
+                        "movie_not_found": {
+                            "summary": "Movie was not found",
+                            "value": {"detail": "Movie was not found"},
+                        },
+                        "rating_not_found": {
+                            "summary": "Rating was not found",
+                            "value": {"detail": "Rating was not found"},
+                        },
+                    },
+                },
             },
         },
     },
@@ -3953,8 +3996,20 @@ async def delete_movie_rating(
         HTTPException:
             - 401 Unauthorized: If the token is expired, invalid, or the user does not exist.
             - 403 Forbidden - User does not have enough permissions.
-            - 404 Not Found: If the rating is not found.
+            - 404 Not Found: If the movie or the rating is not found.
     """
+    stmt = select(MovieModel).where(
+        MovieModel.id == movie_id,
+    )
+    result = await db.execute(stmt)
+    movie = result.scalar_one_or_none()
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie was not found.",
+        )
+
     stmt = select(RatingMovieModel).where(
         RatingMovieModel.user_id == current_user.id,
         RatingMovieModel.movie_id == movie_id,
