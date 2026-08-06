@@ -1,5 +1,4 @@
 from __future__ import annotations
-import enum
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from sqlalchemy import (
@@ -14,7 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, relationship, mapped_column, validates
 
 from src.models import Base
-
+from src.models.enums import UserGroupEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -32,12 +31,6 @@ if TYPE_CHECKING:
 from src.validators import accounts as validators
 from src.security.passwords import hash_password, verify_password
 from src.security.utils import generate_secure_token
-
-
-class UserGroupEnum(str, enum.Enum):
-    USER = "user"
-    MODERATOR = "moderator"
-    ADMIN = "admin"
 
 
 class UserGroupModel(Base):

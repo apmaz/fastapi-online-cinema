@@ -1,7 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel
 
-from src.schemas.movies import GenreBaseSchema
+from src.schemas import GenreBaseSchema
 
 
 class CartItemCreateResponseSchema(BaseModel):

@@ -6,11 +6,9 @@ from sqlalchemy import Integer, String, Enum, Date, Text, ForeignKey, UniqueCons
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.models import Base, UserModel
+from src.models.enums import GenderEnum
 
 
-class GenderEnum(str, enum.Enum):
-    MAN = "man"
-    WOMAN = "woman"
 
 
 class UserProfileModel(Base):

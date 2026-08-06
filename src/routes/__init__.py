@@ -4,3 +4,10 @@ from src.routes.carts import router as carts_router
 from src.routes.orders import router as orders_router
 from src.routes.payments import router as payments_router
 from src.routes.profiles import router as profiles_router
+from src.routes.genres import router as genres_router
+from src.routes.directors import router as directors_router
+from src.routes.stars import router as stars_router
+from src.routes.comments import router as comments_router
+from src.routes.favorites import router as favorites_router
+from src.routes.rating import router as ratings_router
+from src.routes.reactions import router as reactions_router

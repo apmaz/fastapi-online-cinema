@@ -13,28 +13,6 @@ from src.schemas.accounts import (
     GroupListResponseSchema,
 )
 from src.schemas.movies import (
-    DirectorCreateResponseSchema,
-    DirectorCreateRequestSchema,
-    DirectorUpdateRequestSchema,
-    DirectorUpdateResponseSchema,
-    DirectorListResponseSchema,
-    DirectorDetailResponseSchema,
-    DirectorItemSchema,
-    GenreCreateRequestSchema,
-    GenreCreateResponseSchema,
-    GenreUpdateRequestSchema,
-    GenreUpdateResponseSchema,
-    GenreListResponseSchema,
-    GenreDetailResponseSchema,
-    GenreItemSchema,
-    StarCreateRequestSchema,
-    StarCreateResponseSchema,
-    StarUpdateRequestSchema,
-    StarUpdateResponseSchema,
-    StarListResponseSchema,
-    StarDetailResponseSchema,
-    StarItemSchema,
-    DirectorBaseSchema,
     CertificationBaseSchema,
     MovieCreateSchema,
     MovieUpdateSchema,
@@ -42,24 +20,61 @@ from src.schemas.movies import (
     MovieListResponseSchema,
     MovieListItemSchema,
     MovieShortSchema,
-    MovieReactionDetailSchema,
     MessageSchema,
-    CommentCreateSchema,
-    CommentUpdateSchema,
-    CommentDetailSchema,
-    CommentListResponseSchema,
-    CommentReactionDetailSchema,
-    FavoriteCreateResponseSchema,
-    FavoriteListResponseSchema,
-    RatingCreateRequestSchema,
-    RatingCreateResponseSchema,
-    RatingUpdateRequestSchema,
-    RatingUpdateResponseSchema,
+)
+from src.schemas.genres import (
+    GenreBaseSchema,
+    GenreCreateRequestSchema,
+    GenreCreateResponseSchema,
+    GenreUpdateRequestSchema,
+    GenreUpdateResponseSchema,
+    GenreListResponseSchema,
+    GenreDetailResponseSchema,
+    GenreItemSchema,
+)
+from src.schemas.directors import (
+    DirectorCreateResponseSchema,
+    DirectorCreateRequestSchema,
+    DirectorUpdateRequestSchema,
+    DirectorUpdateResponseSchema,
+    DirectorListResponseSchema,
+    DirectorDetailResponseSchema,
+    DirectorItemSchema,
+    DirectorBaseSchema
+)
+from src.schemas.stars import (
+    StarCreateRequestSchema,
+    StarCreateResponseSchema,
+    StarUpdateRequestSchema,
+    StarUpdateResponseSchema,
+    StarListResponseSchema,
+    StarDetailResponseSchema,
+    StarItemSchema,
 )
 from src.schemas.carts import (
     CartItemCreateResponseSchema,
     CartItemSchema,
     CartItemListSchema,
+)
+from src.schemas.comments import (
+    CommentCreateSchema,
+    CommentUpdateSchema,
+    CommentDetailSchema,
+    CommentListResponseSchema,
+    CommentReactionDetailSchema,
+)
+from src.schemas.favorites import (
+    FavoriteCreateResponseSchema,
+    FavoriteListResponseSchema,
+)
+from src.schemas.ratings import (
+RatingCreateRequestSchema,
+    RatingCreateResponseSchema,
+    RatingUpdateRequestSchema,
+    RatingUpdateResponseSchema,
+)
+from src.schemas.reactions import (
+    MovieReactionDetailSchema,
 )
 from src.schemas.orders import (
     OrderItemBaseSchema,
