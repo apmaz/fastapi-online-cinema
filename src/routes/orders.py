@@ -11,7 +11,7 @@ from starlette import status
 
 from src.config import get_accounts_email_notificator
 from src.notifications import EmailSenderInterface
-from src.security.permissions import AnyAuthenticatedUser, ModeratorOrAdmin
+from src.security.permissions import AnyAuthenticatedUser, AdminOnly
 from src.database import get_sqlite_db as get_db
 from src.models import (
     CartItemModel,
@@ -412,7 +412,7 @@ async def get_all_orders_list(
         default=None, description="Search by payment status."
     ),
     db: AsyncSession = Depends(get_db),
-    current_user: UserModel = ModeratorOrAdmin,
+    current_user: UserModel = AdminOnly,
 ) -> OrderListSchema:
     """
     This function retrieves a list of all user's orders with their movie items and supports
@@ -666,6 +666,12 @@ async def cancel_order_by_id(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             detail="Order cannot be canceled because it is already canceled.",
+        )
+
+    if order.status == StatusOrderEnum.REFUNDED:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="Order cannot be canceled because it was refunded.",
         )
 
     try:

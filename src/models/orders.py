@@ -1,4 +1,3 @@
-import enum
 from datetime import datetime
 from decimal import Decimal
 from typing import List
@@ -6,18 +5,11 @@ from typing import List
 from sqlalchemy import Integer, ForeignKey, DateTime, func, Enum, Numeric
 from sqlalchemy.orm import Mapped, relationship, mapped_column
 
-from src.models import Base
+from src.models import Base, StatusOrderEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from src.models import MovieModel, UserModel, PaymentModel, PaymentItemModel
-
-
-class StatusOrderEnum(str, enum.Enum):
-    PENDING = "pending"
-    PAID = "paid"
-    CANCELED = "canceled"
-    REFUNDED = "refunded"
 
 
 class OrderModel(Base):

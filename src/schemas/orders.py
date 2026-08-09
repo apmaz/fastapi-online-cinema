@@ -39,6 +39,7 @@ class OrderCreateSchema(BaseModel):
 class OrderListItemSchema(BaseModel):
     id: int
     movie_id: int
+    order_id: int
     movie: MovieShortSchema
     price_at_order: Decimal
 
