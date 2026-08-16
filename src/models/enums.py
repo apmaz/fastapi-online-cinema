@@ -22,3 +22,15 @@ class StatusOrderEnum(str, enum.Enum):
     PAID = "paid"
     CANCELED = "canceled"
     REFUNDED = "refunded"
+
+
+class StatusPaymentEnum(str, enum.Enum):
+    SUCCESSFUL = "successful"
+    CANCELED = "canceled"
+    REFUNDED = "refunded"
+
+
+class StatusRefundEnum(enum.Enum):
+    PENDING = "pending"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
