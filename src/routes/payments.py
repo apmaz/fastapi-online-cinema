@@ -28,6 +28,7 @@ from src.models import (
     StatusPaymentEnum,
     PaymentModel,
     PaymentItemModel,
+    StatusRefundEnum
 )
 from src.security.permissions import AnyAuthenticatedUser, ModeratorOrAdmin, AdminOnly
 from src.database import get_sqlite_db as get_db
@@ -115,7 +116,7 @@ async def create_checkout_session(
     order = result.scalar_one_or_none()
 
     if order is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Order not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Order not found.")
 
     check_order_sum = sum(item.movie.price for item in order.order_items)
 
@@ -366,7 +367,6 @@ async def stripe_webhook(
         )
         result = await db.execute(stmt)
         order = result.scalar_one_or_none()
-
         if order is None:
             logger.error(f"Order with ID: {session["metadata"]["order_id"]} not found")
 
@@ -583,7 +583,6 @@ async def refund_payment(
         select(PaymentModel)
         .where(
             PaymentModel.id == payment_id,
-            PaymentModel.user_id == current_user.id,
         )
         .options(selectinload(PaymentModel.order))
     )
@@ -615,13 +614,13 @@ async def refund_payment(
     except stripe.error.StripeError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-    if refund["status"] != "succeeded":
+    if refund["status"] != StatusRefundEnum.SUCCEEDED:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Refund failed")
 
     refund_payment = RefundModel(
         payment_id=payment.id,
         payment_intent=refund["payment_intent"],
-        refund_amount=refund["amount"] / 100,
+        refund_amount=refund["amount"],
         currency=refund["currency"],
         status=refund["status"],
     )
@@ -688,7 +687,7 @@ async def get_all_payments_list(
         default=None, description="Search by payment status."
     ),
     db: AsyncSession = Depends(get_db),
-    current_user: UserModel = ModeratorOrAdmin,
+    current_user: UserModel = AdminOnly,
 ) -> PaymentListSchema:
     """
     Retrieves a list of all payments with optional filtering by user ID,
