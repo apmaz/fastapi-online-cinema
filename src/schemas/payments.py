@@ -14,7 +14,7 @@ class RefundDetailSchema(BaseModel):
     id: int
     payment_id: int
     payment_intent: str
-    refund_amount: int
+    refund_amount: Decimal
     currency: str
     status: StatusRefundEnum
     created_at: datetime

@@ -96,7 +96,7 @@ class RefundModel(Base):
         Integer, ForeignKey("payments.id"), nullable=False
     )
     payment_intent: Mapped[str] = mapped_column(String(255), nullable=False)
-    refund_amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    refund_amount:  Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(10), nullable=False)
     status: Mapped["StatusRefundEnum"] = mapped_column(
         Enum(StatusRefundEnum), nullable=False, default=StatusRefundEnum.PENDING
