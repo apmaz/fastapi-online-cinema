@@ -195,6 +195,11 @@ async def create_order(
     }
 
     if not available_movies:
+        if unavailable_movies:
+            await email_sender.notify_item_remove_from_order(
+            email=current_user.email,
+            movies_id=unavailable_movies_dict
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
@@ -246,12 +251,10 @@ async def create_order(
         ]
 
         if unavailable_movies:
-            background_tasks.add_task(
-                email_sender.notify_item_remove_from_order,
-                email=current_user.email,
-                movies_id=unavailable_movies_dict,
-            )
-
+            background_tasks.add_task(email_sender.notify_item_remove_from_order,
+            email=current_user.email,
+            movies_id=unavailable_movies_dict,
+        )
         return OrderCreateSchema(
             order_id=order.id,
             user_id=current_user.id,

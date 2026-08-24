@@ -1,12 +1,14 @@
 import logging
 from decimal import Decimal
 
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 import stripe
 from sqlalchemy import select
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import (
     PaymentModel,
     MovieModel,
@@ -121,12 +123,13 @@ async def test_stripe_webhook_when_order_not_found_when_checkout_session_complet
 
 @pytest.mark.asyncio
 async def test_stripe_webhook_refound_payment_when_order_total_amount_and_session_total_amount_missmatch(
-        client, db_session, seed_database, caplog, seed_user_groups
+        client, db_session, seed_database, caplog, seed_user_groups,
 ):
     """
     Verify that a mismatch between the order total amount and
     the session total amount is detected,
     the refund is processed, and the mismatch is logged.
+    Verify that the data for the notification email is correct.
     """
 
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
@@ -200,6 +203,9 @@ async def test_stripe_webhook_refound_payment_when_order_total_amount_and_sessio
         "currency": "usd",
         "status": StatusRefundEnum.SUCCEEDED,
     }
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
 
     with (
         patch(
@@ -288,6 +294,14 @@ async def test_stripe_webhook_refound_payment_when_order_total_amount_and_sessio
         "Payment has been refunded because of an order amount mismatch with the payment amount"
     )
 
+    email_sender_mock.notify_order_payment_mismatch_refund.assert_awaited_once_with(
+        order_id=order_record.id,
+        refund_amount=refund_payment_record.refund_amount,
+        order_amount=order.total_amount,
+        currency=refund_payment_record.currency,
+        email=fake_event["data"]["object"]["metadata"]["email"],
+    )
+
 
 @pytest.mark.asyncio
 async def test_stripe_webhook_successfully_processes_payment(
@@ -297,6 +311,7 @@ async def test_stripe_webhook_successfully_processes_payment(
     Verify that a successful Stripe webhook creates a payment record with
     the correct data, updates the order status to PAID, and returns a
     successful response.
+    Verify that the data for the notification email is correct.
     """
 
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
@@ -365,6 +380,9 @@ async def test_stripe_webhook_successfully_processes_payment(
         },
     }
 
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     with patch("src.routes.payments.stripe.Webhook.construct_event", return_value=fake_event):
         response = await client.post(
             "/api/v1/cinema/payments/webhook/stripe/",
@@ -423,6 +441,13 @@ async def test_stripe_webhook_successfully_processes_payment(
         response.json()["status"] == "Payment was successful"
     ), "Webhook response status should indicate successful payment"
 
+    email_sender_mock.notify_order_payment_success.assert_awaited_once_with(
+        order_id=order_record.id,
+        payment_amount=payment_record.amount,
+        currency=fake_event["data"]["object"]["currency"],
+        email=fake_event["data"]["object"]["metadata"]["email"],
+    )
+
 
 @pytest.mark.asyncio
 async def test_stripe_webhook_when_order_not_found_when_checkout_session_expired(
@@ -469,6 +494,7 @@ async def test_stripe_webhook_payment_was_expired(
     """
     Verify that when a payment expires, the Stripe webhook creates a payment
     record with the correct data and returns a successful response.
+    Verify that the data for the notification email is correct.
     """
 
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
@@ -536,6 +562,9 @@ async def test_stripe_webhook_payment_was_expired(
         },
     }
 
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     with patch("src.routes.payments.stripe.Webhook.construct_event", return_value=fake_event):
         response = await client.post(
             "/api/v1/cinema/payments/webhook/stripe/",
@@ -591,6 +620,13 @@ async def test_stripe_webhook_payment_was_expired(
         response.json()["status"] == "Payment was expired"
     ), "Webhook response status should indicate expired payment"
 
+    email_sender_mock.notify_order_payment_expired.assert_awaited_once_with(
+        order_id=fake_event["data"]["object"]["metadata"]["order_id"],
+        payment_amount=fake_event["data"]["object"]["amount_total"] / 100,
+        currency=fake_event["data"]["object"]["currency"],
+        email=fake_event["data"]["object"]["metadata"]["email"],
+    )
+
 
 @pytest.mark.asyncio
 async def test_stripe_webhook_when_order_not_found_when_payment_intent_payment_failed(
@@ -637,6 +673,8 @@ async def test_stripe_webhook_payment_failed(
     """
     Verify that when a payment fails, the Stripe webhook logs the failure
     and returns a successful response.
+    Verify that the data for the notification email is correct.
+
     """
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
     result = await db_session.execute(stmt)
@@ -704,6 +742,9 @@ async def test_stripe_webhook_payment_failed(
         },
     }
 
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     with patch("src.routes.payments.stripe.Webhook.construct_event", return_value=fake_event):
 
         with caplog.at_level(logging.INFO):
@@ -749,3 +790,11 @@ async def test_stripe_webhook_payment_failed(
     assert (
         response.json()["status"] == "Payment failed"
     ), "Webhook response status should indicate failed payment"
+
+    email_sender_mock.notify_order_payment_failed.assert_awaited_once_with(
+        order_id=fake_event["data"]["object"]["metadata"]["order_id"],
+        order_total_amount=fake_event["data"]["object"]["metadata"]["order_total_amount"],
+        currency=fake_event["data"]["object"]["currency"],
+        error_message=fake_event["data"]["object"]["last_payment_error"]["message"]  ,
+        email=fake_event["data"]["object"]["metadata"]["email"],
+    )

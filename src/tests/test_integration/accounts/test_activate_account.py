@@ -1,12 +1,16 @@
+from unittest.mock import AsyncMock
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import UserModel, ActivationTokenModel
 
 
 @pytest.mark.asyncio
-async def test_activate_account_success(client, db_session, seed_user_groups):
+async def test_activate_account_success(client, db_session, seed_user_groups, settings):
     """
     Test successful activation of a user account.
 
@@ -15,11 +19,15 @@ async def test_activate_account_success(client, db_session, seed_user_groups):
     - Verify the user is inactive.
     - Activate the user using the activation token.
     - Verify the user is activated and the token is deleted.
+    - Verify that the data for the notification email is correct.
     """
     registration_payload = {
         "email": "testuser@example.com",
         "password": "StrongPassword123!",
     }
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
 
     registration_response = await client.post(
         "/api/v1/cinema/accounts/register/", json=registration_payload
@@ -74,3 +82,10 @@ async def test_activate_account_success(client, db_session, seed_user_groups):
     assert (
         token is None
     ), "Activation token should be deleted after successful activation."
+
+    expected_login_link = f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/accounts/login/"
+
+    email_sender_mock.send_activation_complete_email.assert_awaited_once_with(
+        registration_payload["email"],
+        expected_login_link,
+    )

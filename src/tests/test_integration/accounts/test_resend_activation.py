@@ -1,16 +1,18 @@
 from datetime import datetime, timezone, timedelta
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import select, func, delete
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import UserModel, ActivationTokenModel
 
 
 @pytest.mark.asyncio
 async def test_resend_activation_with_expired_token(
-    client, db_session, seed_user_groups
+    client, db_session, seed_user_groups, settings
 ):
     """
     Test resending an activation email replaces an expired activation token.
@@ -23,6 +25,7 @@ async def test_resend_activation_with_expired_token(
     - Verify the expired token was removed.
     - Verify a new activation token was created.
     - Verify the response message.
+    - Verify that the data for the notification email is correct.
     """
     registration_payload = {
         "email": "testuser@example.com",
@@ -61,6 +64,9 @@ async def test_resend_activation_with_expired_token(
     resend_activation_payload = {
         "email": registration_payload["email"],
     }
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
 
     activation_resend_response = await client.post(
         "/api/v1/cinema/accounts/activation/resend/",
@@ -104,9 +110,107 @@ async def test_resend_activation_with_expired_token(
         == "If an account with this email exists, an activation link has been sent to your email."
     ), "Activation resend response message mismatch."
 
+    expected_activation_link = (
+        f"{settings.BASE_URL}"
+        f"{settings.API_VERSION_PREFIX}"
+        f"/accounts/activate/?activation_token={activation_token.token}"
+    )
+
+    email_sender_mock.send_activation_email.assert_awaited_once_with(
+        registration_payload["email"],
+        expected_activation_link,
+    )
 
 @pytest.mark.asyncio
-async def test_resend_activation_with_valid_token(client, db_session, seed_user_groups):
+async def test_resend_activation_with_when_token_not_exists(
+    client, db_session, seed_user_groups, settings
+):
+    """
+    Test that a new activation token is created when no existing token is found.
+
+    Steps:
+    - Register a new user.
+    - Delete the token manually.
+    - Request a new activation email.
+    - Verify a new activation token was created.
+    - Verify the response message.
+    - Verify that the data for the notification email is correct.
+    """
+    registration_payload = {
+        "email": "testuser@example.com",
+        "password": "StrongPassword123!",
+    }
+
+    registration_response = await client.post(
+        "/api/v1/cinema/accounts/register/", json=registration_payload
+    )
+    assert (
+        registration_response.status_code == 201
+    ), "Expected status code 201 for successful registration."
+
+    stmt = select(UserModel).where(UserModel.email == registration_payload["email"])
+    result = await db_session.execute(stmt)
+    user = result.scalars().first()
+
+    user_id = user.id
+
+    assert user is not None, "User was not created in the database."
+    assert not user.is_active, "Newly registered user should not be active."
+
+    stmt = delete(ActivationTokenModel).where(ActivationTokenModel.user_id == user_id)
+    await db_session.execute(stmt)
+    await db_session.commit()
+
+    stmt = select(ActivationTokenModel).where(ActivationTokenModel.user_id == user_id)
+    result = await db_session.execute(stmt)
+    token = result.scalars().first()
+    assert token is None, "Token  should not exist in the database."
+
+    resend_activation_payload = {
+        "email": registration_payload["email"],
+    }
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
+    activation_resend_response = await client.post(
+        "/api/v1/cinema/accounts/activation/resend/",
+        json=resend_activation_payload,
+    )
+
+    db_session.expire_all()
+
+    assert (
+        activation_resend_response.status_code == 200
+    ), "Expected status code 200 for successful resend activation."
+
+    stmt = select(ActivationTokenModel).where(ActivationTokenModel.user_id == user_id)
+    result = await db_session.execute(stmt)
+    activation_token = result.scalars().first()
+
+    assert (
+        activation_token is not None
+    ), "New activation token was created in the database."
+
+    assert (
+        activation_resend_response.json()["message"]
+        == "If an account with this email exists, an activation link has been sent to your email."
+    ), "Activation resend response message mismatch."
+
+    expected_activation_link = (
+        f"{settings.BASE_URL}"
+        f"{settings.API_VERSION_PREFIX}"
+        f"/accounts/activate/?activation_token={activation_token.token}"
+    )
+
+    email_sender_mock.send_activation_email.assert_awaited_once_with(
+        registration_payload["email"],
+        expected_activation_link,
+    )
+
+
+@pytest.mark.asyncio
+async def test_resend_activation_with_valid_token(client, db_session, seed_user_groups, settings):
     """
     Test that resending activation for a user with a valid activation token
     does not replace the existing token.
@@ -118,6 +222,8 @@ async def test_resend_activation_with_valid_token(client, db_session, seed_user_
     - Verify the token was not removed.
     - Verify a new activation token was not created.
     - Verify the response message.
+    - Verify that the data for the notification email is correct.
+
     """
     registration_payload = {
         "email": "testuser@example.com",
@@ -152,6 +258,9 @@ async def test_resend_activation_with_valid_token(client, db_session, seed_user_
     resend_activation_payload = {
         "email": registration_payload["email"],
     }
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
 
     activation_resend_response = await client.post(
         "/api/v1/cinema/accounts/activation/resend/",
@@ -188,6 +297,17 @@ async def test_resend_activation_with_valid_token(client, db_session, seed_user_
         activation_resend_response.json()["message"]
         == "If an account with this email exists, an activation link has been sent to your email."
     ), "Activation resend response message mismatch."
+
+    expected_activation_link = (
+        f"{settings.BASE_URL}"
+        f"{settings.API_VERSION_PREFIX}"
+        f"/accounts/activate/?activation_token={activation_token.token}"
+    )
+
+    email_sender_mock.send_activation_email.assert_awaited_once_with(
+        registration_payload["email"],
+        expected_activation_link,
+    )
 
 
 @pytest.mark.asyncio

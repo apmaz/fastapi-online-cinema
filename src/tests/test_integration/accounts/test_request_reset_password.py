@@ -1,15 +1,17 @@
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import UserModel, PasswordResetTokenModel
 
 
 @pytest.mark.asyncio
-async def test_request_reset_password_success(client, db_session, seed_user_groups):
+async def test_request_reset_password_success(client, db_session, seed_user_groups, settings):
     """
     Test successful password reset token request.
 
@@ -22,6 +24,7 @@ async def test_request_reset_password_success(client, db_session, seed_user_grou
     - Verify that the endpoint returns status 200 and the expected success message.
     - Query the database to confirm that a PasswordResetTokenModel record was created.
     - Verify that the token's expiration date is in the future.
+    - Verify that the data for the notification email is correct.
     """
     registration_payload = {
         "email": "testuser@example.com",
@@ -41,6 +44,9 @@ async def test_request_reset_password_success(client, db_session, seed_user_grou
 
     user.is_active = True
     await db_session.commit()
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
 
     reset_payload = {"email": registration_payload["email"]}
     reset_response = await client.post(
@@ -70,6 +76,17 @@ async def test_request_reset_password_success(client, db_session, seed_user_grou
     assert expires_at > datetime.now(
         timezone.utc
     ), "Password reset token should have a future expiration date."
+
+    expected_password_reset_complete_link = (
+        f"{settings.BASE_URL}"
+        f"{settings.API_VERSION_PREFIX}"
+        f"/accounts/reset-password/complete/"
+    )
+
+    email_sender_mock.send_password_reset_email.assert_awaited_once_with(
+        registration_payload["email"],
+        expected_password_reset_complete_link,
+    )
 
 
 @pytest.mark.asyncio

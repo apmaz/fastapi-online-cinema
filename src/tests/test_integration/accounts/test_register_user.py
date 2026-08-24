@@ -1,21 +1,27 @@
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from config import get_accounts_email_notificator
+from src.main import app
 from src.models import UserModel, ActivationTokenModel
 
 
 @pytest.mark.asyncio
-async def test_register_user_success(client, db_session, seed_user_groups):
+async def test_register_user_success(client, db_session, seed_user_groups, settings):
     """
     Test successful user registration.
 
-    Validates that a new user and an activation token are created in the database.
+    Validates that a new user and an activation token are created in the database and
+    verifies that the data for the notification email is correct.
     """
     payload = {"email": "testuser@example.com", "password": "StrongPassword123!"}
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
 
     response = await client.post("/api/v1/cinema/accounts/register/", json=payload)
     assert response.status_code == 201, "Expected status code 201 Created."
@@ -51,6 +57,17 @@ async def test_register_user_success(client, db_session, seed_user_groups):
     assert expires_at > datetime.now(
         timezone.utc
     ), "Activation token is already expired."
+
+    expected_activation_link = (
+        f"{settings.BASE_URL}"
+        f"{settings.API_VERSION_PREFIX}"
+        f"/accounts/activate/?activation_token={activation_token.token}"
+    )
+
+    email_sender_mock.send_activation_email.assert_awaited_once_with(
+        payload["email"],
+        expected_activation_link,
+    )
 
 
 @pytest.mark.asyncio

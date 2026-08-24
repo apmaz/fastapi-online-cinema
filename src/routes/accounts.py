@@ -147,7 +147,7 @@ async def register_user(
         ) from e
     else:
         activation_link = (
-            f"http://127.0.0.1:8000"
+            f"{settings.BASE_URL}"
             f"{settings.API_VERSION_PREFIX}"
             f"/accounts/activate/?activation_token={activation_token.token}"
         )
@@ -244,7 +244,7 @@ async def activate_account(
     await db.delete(token_record)
     await db.commit()
 
-    login_link = f"http://127.0.0.1:8000{settings.API_VERSION_PREFIX}/accounts/login/"
+    login_link = f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/accounts/login/"
 
     await email_sender.send_activation_complete_email(str(user.email), login_link)
 
@@ -310,36 +310,46 @@ async def resend_activation_link(
         ActivationTokenModel.user_id == existing_user.id
     )
     result = await db.execute(stmt)
-    token_record = result.scalars().first()
+    token_record = result.scalar_one_or_none()
 
     now_utc = datetime.now(timezone.utc)
 
     if token_record:
         if (
             cast(datetime, token_record.expires_at).replace(tzinfo=timezone.utc)
-            > now_utc
+            < now_utc
         ):
-            return MessageResponseSchema(
-                message="If an account with this email exists, "
-                "an activation link has been sent to your email."
+
+            await db.delete(token_record)
+            await db.commit()
+
+            try:
+                token_record = ActivationTokenModel(user_id=existing_user.id)
+                db.add(token_record)
+                await db.commit()
+            except SQLAlchemyError:
+                await db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Internal server error.",
+                )
+            activation_token = token_record
+        else:
+            activation_token = token_record
+    else:
+        try:
+            activation_token = ActivationTokenModel(user_id=existing_user.id)
+            db.add(activation_token)
+            await db.commit()
+        except SQLAlchemyError:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Internal server error.",
             )
 
-        await db.delete(token_record)
-        await db.commit()
-
-    try:
-        activation_token = ActivationTokenModel(user_id=existing_user.id)
-        db.add(activation_token)
-        await db.commit()
-    except SQLAlchemyError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error.",
-        )
-
     activation_link = (
-        f"http://127.0.0.1:8000"
+        f"{settings.BASE_URL}"
         f"{settings.API_VERSION_PREFIX}"
         f"/accounts/activate/?activation_token={activation_token.token}"
     )
@@ -348,7 +358,7 @@ async def resend_activation_link(
 
     return MessageResponseSchema(
         message="If an account with this email exists, "
-        "an activation link has been sent to your email."
+                "an activation link has been sent to your email."
     )
 
 
@@ -790,7 +800,7 @@ async def request_reset_password(
         ) from e
 
     password_reset_complete_link = (
-        f"http://127.0.0.1:8000"
+        f"{settings.BASE_URL}"
         f"{settings.API_VERSION_PREFIX}"
         f"/accounts/reset-password/complete/"
     )
@@ -907,7 +917,7 @@ async def reset_password(
             detail="An error occurred while resetting the password.",
         )
 
-    login_link = f"http://127.0.0.1:8000{settings.API_VERSION_PREFIX}/accounts/login/"
+    login_link = f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/accounts/login/"
 
     await email_sender.send_password_reset_complete_email(str(data.email), login_link)
 

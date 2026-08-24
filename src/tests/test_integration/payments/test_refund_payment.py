@@ -1,12 +1,14 @@
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from stripe import StripeError
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import (
     PaymentModel,
     StatusPaymentEnum,
@@ -500,6 +502,7 @@ async def test_refund_payment_returns_200_successfully_for_admin(
     """
     Verify that an admin can successfully refund a payment,
     creating a refund and updating the payment and order statuses.
+    Verify that the data for the notification email is correct.
     """
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.ADMIN)
     result = await db_session.execute(stmt)
@@ -527,7 +530,9 @@ async def test_refund_payment_returns_200_successfully_for_admin(
     db_session.add_all((admin, user))
     await db_session.commit()
 
-    amount = Decimal(17)
+    admin_email = admin.email
+
+    amount = Decimal(1700) / Decimal("100")
     order = OrderModel(
         user_id=user.id,
         status=StatusOrderEnum.PAID,
@@ -548,11 +553,14 @@ async def test_refund_payment_returns_200_successfully_for_admin(
 
     fake_refund = {
         "payment_intent": "pay_int_17",
-        "amount": amount,
+        "amount": int(amount * 100),
         "currency": "usd",
         "status": StatusRefundEnum.SUCCEEDED
     }
     payment_id = payment.id
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
 
     with patch("src.routes.payments.stripe.Refund.create_async", return_value=fake_refund):
         access_token = jwt_manager.create_access_token({"user_id": admin.id})
@@ -605,3 +613,10 @@ async def test_refund_payment_returns_200_successfully_for_admin(
     assert (
         payment_record.order.status == StatusOrderEnum.REFUNDED
     ), "Order should have REFUNDED status after successful payment refund."
+
+    email_sender_mock.notify_order_payment_refund.assert_awaited_once_with(
+        order_id=payment_record.order_id,
+        refund_amount=refund_payment.refund_amount,
+        currency=refund_payment.currency,
+        email=admin_email,
+    )

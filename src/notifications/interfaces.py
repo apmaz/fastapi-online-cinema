@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 
+from psycopg2._psycopg import Decimal
+
 
 class EmailSenderInterface(ABC):
 
@@ -98,8 +100,8 @@ class EmailSenderInterface(ABC):
     async def notify_order_payment_mismatch_refund(
         self,
         order_id: int,
-        refund_amount: int,
-        order_amount: int,
+        refund_amount: Decimal,
+        order_amount: Decimal,
         currency: str,
         email: str,
     ) -> None:
@@ -182,7 +184,7 @@ class EmailSenderInterface(ABC):
     async def notify_order_payment_refund(
         self,
         order_id: int,
-        refund_amount: int,
+        refund_amount: Decimal,
         currency: str,
         email: str,
     ) -> None:

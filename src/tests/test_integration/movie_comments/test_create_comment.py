@@ -1,11 +1,14 @@
 import datetime
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock, MagicMock
 
+import background_tasks
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import UserGroupModel, UserGroupEnum, MovieModel, UserModel, CommentModel
 
 
@@ -170,6 +173,102 @@ async def test_create_comment_for_movie_returns_200_success(
     ), "Parent comment id mismatch."
     assert response_data["user_id"] == comment_record.user_id, "User ID mismatch."
     assert response_data["movie_id"] == comment_record.movie_id, "Movie ID mismatch."
+
+
+@pytest.mark.asyncio
+async def test_create_comment_for_movie_returns_200_when_replying_to_existing_comment(
+    client,
+    db_session,
+    jwt_manager,
+    seed_user_groups,
+    seed_database,
+    settings
+):
+    """
+    - Verify that an authenticated user can create a reply to an existing movie comment.
+    - Verify that the data for the notification email is correct.
+    """
+    stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
+    result = await db_session.execute(stmt)
+    user_group = result.scalar_one_or_none()
+    assert user_group is not None, "Default user group should exist."
+
+    stmt_movie = select(MovieModel).limit(1)
+    result = await db_session.execute(stmt_movie)
+    movie_record = result.scalar_one_or_none()
+    assert movie_record is not None, "Movie should exist in the database."
+
+    current_user = UserModel.create(
+        email="testcurrentuser@example.com",
+        raw_password="StrongPassword123!",
+        group_id=user_group.id,
+    )
+    current_user.is_active = True
+
+    user = UserModel.create(
+        email="testuser@example.com",
+        raw_password="StrongPassword123!",
+        group_id=user_group.id,
+    )
+    user.is_active = True
+    db_session.add_all((current_user, user))
+    await db_session.commit()
+
+    parent_comment = CommentModel(
+        user_id=user.id,
+        movie_id=movie_record.id,
+        content="Parent content",
+    )
+    db_session.add(parent_comment)
+    await db_session.commit()
+
+    movie_id = movie_record.id
+    current_user_id = current_user.id
+
+    access_token = jwt_manager.create_access_token({"user_id": current_user_id})
+
+    payload = {
+        "content": "Comment content",
+        "parent_id": parent_comment.id
+    }
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
+    url = f"/api/v1/cinema/movies/{movie_id}/comments/"
+    response = await client.post(
+        url=url,
+        headers={"Authorization": f"Bearer {access_token}"},
+        json=payload,
+    )
+
+    assert response.status_code == 200, "User should receive 200."
+    response_data = response.json()
+
+    assert response_data["id"] is not None, "Id should not be none."
+    assert (
+        response_data["created_at"] is not None
+    ), "Created_at field should not be none."
+    assert (
+        response_data["updated_at"] is not None
+    ), "Updated_at field should not be none."
+    assert (
+        "like_reaction" in response_data
+    ), "Like reaction field should exist in response"
+    assert (
+        "dislike_reaction" in response_data
+    ), "Dislike reaction field should exist in response"
+    assert response_data["content"] == payload["content"], "Comment content mismatch."
+    assert (
+        response_data["parent_id"] == payload["parent_id"]
+    ), "Parent comment id mismatch."
+    assert response_data["user_id"] == current_user_id, "User ID mismatch."
+    assert response_data["movie_id"] == movie_id, "Movie ID mismatch."
+
+    expected_comment_link = f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/movies/comments/{parent_comment.id}"
+    email_sender_mock.send_reply_comment_email.assert_awaited_once_with(
+        email=user.email, comment_link=expected_comment_link, sender_user_email=current_user.email
+    )
 
 
 @pytest.mark.asyncio

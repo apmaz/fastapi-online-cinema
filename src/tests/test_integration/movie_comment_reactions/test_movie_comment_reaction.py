@@ -1,10 +1,12 @@
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import (
     UserGroupModel,
     UserGroupEnum,
@@ -101,10 +103,16 @@ async def test_movie_comment_reaction_returns_401_for_expired_access_token(
 
 @pytest.mark.asyncio
 async def test_create_movie_reaction_returns_200_for_authenticated_user_success(
-    client, db_session, jwt_manager, seed_user_groups, seed_database
+    client,
+    db_session,
+    jwt_manager,
+    seed_user_groups,
+    seed_database,
+    settings
 ):
     """
-    Verify that an authenticated user can create a reaction for comment.
+    - Verify that an authenticated user can create a reaction for comment.
+    - Verify that the data for the notification email is correct.
     """
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
     result = await db_session.execute(stmt)
@@ -144,6 +152,10 @@ async def test_create_movie_reaction_returns_200_for_authenticated_user_success(
     access_token = jwt_manager.create_access_token({"user_id": current_user.id})
     comment_id = comment.id
     reaction_value = ReactionEnum.LIKE.value
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     url = f"/api/v1/cinema/comments/{comment_id}/reactions/"
     response = await client.post(
         url=url,
@@ -170,6 +182,15 @@ async def test_create_movie_reaction_returns_200_for_authenticated_user_success(
     assert reaction_record.user_id == current_user.id, "User ID mismatch with value in the database."
     assert reaction_record.comment_id == comment_id, "Comment ID mismatch with value in the database."
     assert reaction_record.value == reaction_value, "Reaction value mismatch with value in the database."
+
+    expected_comment_link = (
+            f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/comments/{comment.id}"
+        )
+    email_sender_mock.send_like_comment_email.assert_awaited_once_with(
+        email=user.email,
+        comment_link=expected_comment_link,
+        sender_user_email=current_user.email,
+    )
 
 
 @pytest.mark.asyncio

@@ -1,13 +1,15 @@
 import datetime
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import selectinload
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import (
     UserGroupModel,
     UserGroupEnum,
@@ -143,10 +145,11 @@ async def test_create_order_returns_404_if_users_cart_is_empty(
 
 @pytest.mark.asyncio
 async def test_create_order_returns_400_when_cart_movies_not_exist(
-    client, db_session, jwt_manager, seed_user_groups,
+    client, db_session, jwt_manager, seed_user_groups, settings
 ):
     """
     Verify that the endpoint returns a 400 error when the user's cart contains non-existent movies.
+    Verify that the data for the notification email is correct.
     """
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
     result = await db_session.execute(stmt)
@@ -173,6 +176,9 @@ async def test_create_order_returns_400_when_cart_movies_not_exist(
 
     access_token = jwt_manager.create_access_token({"user_id": user.id})
 
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     response = await client.post(
         url="/api/v1/cinema/orders/",
         headers={"Authorization": f"Bearer {access_token}"},
@@ -193,13 +199,24 @@ async def test_create_order_returns_400_when_cart_movies_not_exist(
     assert response_data["detail"]['paid_movies_IDs'] == [], "Paid movies should be empty"
     assert response_data["detail"]['pending_movies_IDs'] == [], "Pending movies should be empty"
 
+    expected_movies_id_dict = {
+        'not_exist_movies_IDs': [cart_item_1.movie_id, cart_item_2.movie_id],
+        'paid_movies_IDs': [],
+        'pending_movies_IDs': []
+    }
+    email_sender_mock.notify_item_remove_from_order.assert_awaited_once_with(
+    email=user.email,
+    movies_id=expected_movies_id_dict,
+    )
+
 
 @pytest.mark.asyncio
 async def test_create_order_returns_400_when_cart_movies_already_paid(
-    client, db_session, jwt_manager, seed_user_groups, seed_database,
+    client, db_session, jwt_manager, seed_user_groups, seed_database, settings
 ):
     """
     Verify that the endpoint returns a 400 error when the user's cart contains paid movies.
+    Verify that the data for the notification email is correct.
     """
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
     result = await db_session.execute(stmt)
@@ -238,6 +255,9 @@ async def test_create_order_returns_400_when_cart_movies_already_paid(
 
     access_token = jwt_manager.create_access_token({"user_id": user.id})
 
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     response = await client.post(
         url="/api/v1/cinema/orders/",
         headers={"Authorization": f"Bearer {access_token}"},
@@ -252,13 +272,24 @@ async def test_create_order_returns_400_when_cart_movies_already_paid(
     assert response_data["detail"]['not_exist_movies_IDs'] == [], "Not exist movies should be empty"
     assert response_data["detail"]['pending_movies_IDs'] == [], "Pending movies should be empty"
 
+    expected_movies_id_dict = {
+        "not_exist_movies_IDs": [],
+        "paid_movies_IDs": [movie_record.id],
+        "pending_movies_IDs": [],
+    }
+    email_sender_mock.notify_item_remove_from_order.assert_awaited_once_with(
+        email=user.email,
+        movies_id=expected_movies_id_dict,
+    )
+
 
 @pytest.mark.asyncio
 async def test_create_order_returns_400_when_cart_movies_are_pending(
-    client, db_session, jwt_manager, seed_user_groups, seed_database,
+    client, db_session, jwt_manager, seed_user_groups, seed_database, settings
 ):
     """
     Verify that the endpoint returns a 400 error when the user's cart contains movies with pending orders.
+    Verify that the data for the notification email is correct.
     """
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
     result = await db_session.execute(stmt)
@@ -297,6 +328,9 @@ async def test_create_order_returns_400_when_cart_movies_are_pending(
 
     access_token = jwt_manager.create_access_token({"user_id": user.id})
 
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     response = await client.post(
         url="/api/v1/cinema/orders/",
         headers={"Authorization": f"Bearer {access_token}"},
@@ -311,6 +345,16 @@ async def test_create_order_returns_400_when_cart_movies_are_pending(
     assert response_data["detail"]['not_exist_movies_IDs'] == [], "Not exist movies should be empty"
     assert response_data["detail"]['paid_movies_IDs'] == [], "Paid movies should be empty"
 
+    expected_movies_id_dict = {
+        "not_exist_movies_IDs": [],
+        "paid_movies_IDs": [],
+        "pending_movies_IDs": [movie_record.id],
+    }
+    email_sender_mock.notify_item_remove_from_order.assert_awaited_once_with(
+        email=user.email,
+        movies_id=expected_movies_id_dict,
+    )
+
 
 @pytest.mark.asyncio
 async def test_create_order_returns_200_success(
@@ -318,7 +362,6 @@ async def test_create_order_returns_200_success(
 ):
     """
     Verify that the endpoint returns HTTP 200 and creates an order successfully.
-    Verify that the response data matches the database records.
     """
     stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
     result = await db_session.execute(stmt)
@@ -401,6 +444,81 @@ async def test_create_order_returns_200_success(
         assert item["order_id"] == db_item.order_id, "Order_id should match"
         assert item["movie_id"] == db_item.movie_id, "Movie id should match"
         assert Decimal(item["price_at_order"]) == db_item.price_at_order, "Price at order should be the same."
+
+
+@pytest.mark.asyncio
+async def test_create_order_sends_notification_when_available_and_unavailable_movies_exist(
+    client, db_session, jwt_manager, seed_user_groups, seed_database, settings
+):
+    """
+    Verify that the data for the notification email is correct when exist available and unavailable movies.
+    """
+    stmt = select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
+    result = await db_session.execute(stmt)
+    user_group = result.scalar_one_or_none()
+    assert user_group is not None, "Default user group should exist."
+
+    user = UserModel.create(
+        email="testuser@example.com",
+        raw_password="StrongPassword123!",
+        group_id=user_group.id,
+    )
+    user.is_active = True
+    db_session.add(user)
+    await db_session.commit()
+
+    stmt_movie = select(MovieModel).limit(3)
+    result = await db_session.execute(stmt_movie)
+    movies_record = result.scalars().all()
+    assert movies_record, "Movies should exist in the database."
+
+    cart = CartModel(user_id=user.id)
+    db_session.add(cart)
+    await db_session.commit()
+
+    for movie in movies_record:
+        cart_item = CartItemModel(cart_id=cart.id, movie_id=movie.id)
+        db_session.add(cart_item)
+
+    await db_session.commit()
+
+    order = OrderModel(
+        user_id=user.id,
+        total_amount=movies_record[0].price,
+        status=StatusOrderEnum.PAID
+    )
+    db_session.add(order)
+    await db_session.commit()
+
+    order_item = OrderItemModel(
+        order_id=order.id,
+        movie_id=movies_record[0].id,
+        price_at_order = Decimal(movies_record[0].price)
+    )
+    db_session.add(order_item)
+    await db_session.commit()
+
+    access_token = jwt_manager.create_access_token({"user_id": user.id})
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
+    response = await client.post(
+        url="/api/v1/cinema/orders/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200, "User should receive 200."
+
+    expected_movies_id_dict = {
+        "not_exist_movies_IDs": [],
+        "paid_movies_IDs": [movies_record[0].id],
+        "pending_movies_IDs": [],
+    }
+    email_sender_mock.notify_item_remove_from_order.assert_awaited_once_with(
+        email=user.email,
+        movies_id=expected_movies_id_dict,
+    )
 
 
 @pytest.mark.asyncio

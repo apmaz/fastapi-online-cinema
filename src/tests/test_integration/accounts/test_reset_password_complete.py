@@ -1,10 +1,12 @@
 from datetime import datetime, timezone, timedelta
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.config import get_accounts_email_notificator
+from src.main import app
 from src.models import (
     UserModel,
     ActivationTokenModel,
@@ -13,7 +15,7 @@ from src.models import (
 
 
 @pytest.mark.asyncio
-async def test_reset_password_complete_success(client, db_session, seed_user_groups):
+async def test_reset_password_complete_success(client, db_session, seed_user_groups, settings):
     """
     Test the request reset password complete.
 
@@ -24,6 +26,7 @@ async def test_reset_password_complete_success(client, db_session, seed_user_gro
     - Request  a reset password complete use the password reset token.
     - Verify that the endpoint returns status 200 and the expected success message.
     - Verify the password is updated in the database.
+    - Verify that the data for the notification email is correct.
     """
     registration_payload = {
         "email": "testuser@example.com",
@@ -84,6 +87,10 @@ async def test_reset_password_complete_success(client, db_session, seed_user_gro
         "token": reset_token_record.token,
         "password": new_password,
     }
+
+    email_sender_mock = AsyncMock()
+    app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_mock
+
     reset_response = await client.post(
         "/api/v1/cinema/accounts/reset-password/complete/", json=reset_payload
     )
@@ -98,6 +105,13 @@ async def test_reset_password_complete_success(client, db_session, seed_user_gro
     assert created_user.verify_password(
         new_password
     ), "Password should be updated successfully in the database."
+
+    expected_login_link = f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/accounts/login/"
+
+    email_sender_mock.send_password_reset_complete_email.assert_awaited_once_with(
+        registration_payload["email"],
+        expected_login_link,
+    )
 
 
 @pytest.mark.asyncio

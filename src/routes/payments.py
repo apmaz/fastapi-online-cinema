@@ -3,6 +3,7 @@ from venv import logger
 
 import stripe
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks, Query
+from psycopg2._psycopg import Decimal
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -634,7 +635,7 @@ async def refund_payment(
     background_tasks.add_task(
         email_sender.notify_order_payment_refund,
         order_id=payment.order_id,
-        refund_amount=refund["amount"] / 100,
+        refund_amount=refund["amount"],
         currency=refund["currency"],
         email=current_user.email,
     )

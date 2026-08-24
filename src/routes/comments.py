@@ -181,7 +181,7 @@ async def create_comment(
             detail="An error occurred during comment creating.",
         )
     if parent_user_email:
-        comment_link = f"http://127.0.0.1:8000{settings.API_VERSION_PREFIX}movies/comments/{content_data.parent_id}"
+        comment_link = f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/movies/comments/{content_data.parent_id}"
         background_tasks.add_task(
             email_sender.send_reply_comment_email,
             email=parent_user_email,
@@ -690,9 +690,10 @@ async def create_comment_reaction(
 
     Only authenticated users can perform this action.
 
-    "Allows an authenticated user to like or dislike a comment that is not their own. "
-    "If a reaction already exists and its value equals the requested value, "
-    "it will be deleted. Otherwise, it will be updated."
+    Allows an authenticated user to like or dislike a comment that is not their own.
+    If a reaction already exists and its value equals the requested value,
+    it will be deleted. Otherwise, it will be updated. If the reaction is a like,
+    the comment owner receives an email notification.
 
     Args:
         comment_id (int): The unique identifier of the comment.
@@ -769,7 +770,7 @@ async def create_comment_reaction(
         user = result.scalars().first()
 
         comment_link = (
-            f"http://127.0.0.1:8000{settings.API_VERSION_PREFIX}/comments/{comment.id}"
+            f"{settings.BASE_URL}{settings.API_VERSION_PREFIX}/comments/{comment.id}"
         )
         background_tasks.add_task(
             email_sender.send_like_comment_email,
