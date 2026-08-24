@@ -3,7 +3,6 @@ from venv import logger
 
 import stripe
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks, Query
-from psycopg2._psycopg import Decimal
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -39,7 +38,7 @@ settings = get_settings()
 
 router = APIRouter()
 stripe.api_key = settings.STRIPE_SECRET_KEY
-stripe_templates = Jinja2Templates(directory="src/notifications/templates/stripe/")
+stripe_templates = Jinja2Templates(directory= f"{settings.BASE_DIR}/notifications/templates/stripe/")
 
 
 @router.post(
