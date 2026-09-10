@@ -21,7 +21,7 @@ from src.validators.profile import (
     validate_image,
 )
 
-from src.database import get_sqlite_db as get_db
+from src.database import get_postgresql_db as get_db
 from src.config import get_settings
 
 settings = get_settings()

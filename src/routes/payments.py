@@ -31,7 +31,7 @@ from src.models import (
     StatusRefundEnum
 )
 from src.security.permissions import AnyAuthenticatedUser, ModeratorOrAdmin, AdminOnly
-from src.database import get_sqlite_db as get_db
+from src.database import get_postgresql_db as get_db
 from src.config.dependencies import get_settings, get_accounts_email_notificator
 
 settings = get_settings()

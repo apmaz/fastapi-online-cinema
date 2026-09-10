@@ -17,7 +17,7 @@ from src.models import (
     FavoriteMovieModel,
 )
 
-from src.database.session_sqlite import get_sqlite_db as get_db
+from src.database import get_postgresql_db as get_db
 from src.schemas import (
     MovieDetailSchema,
     MovieListItemSchema,

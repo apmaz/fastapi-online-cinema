@@ -11,7 +11,7 @@ from src.schemas import (
     CartItemSchema,
     CartItemCreateResponseSchema,
 )
-from src.database.session_sqlite import get_sqlite_db as get_db
+from src.database import get_postgresql_db as get_db
 from src.models.movies import MovieModel
 from src.models import UserModel, OrderItemModel, OrderModel
 from src.models.carts import CartModel, CartItemModel

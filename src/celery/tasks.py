@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from src.models import ActivationTokenModel
 from src.celery.app import celery
-from src.database.session_sqlite import SyncSQLiteSessionLocal as SessionLocal
+from src.database.session_postgresql import SyncPostgresqlSessionLocal as SessionLocal
 
 
 @celery.task

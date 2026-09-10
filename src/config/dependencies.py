@@ -12,7 +12,7 @@ from starlette import status
 
 from src.exceptions import BaseSecurityError
 from src.models import UserModel, UserGroupEnum
-from src.database.session_sqlite import get_sqlite_db as get_db
+from src.database.session_postgresql import get_postgresql_db as get_db
 from src.security.interfaces import JWTAuthManagerInterface
 
 oauth2_scheme = HTTPBearer()

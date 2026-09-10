@@ -12,7 +12,7 @@ from starlette import status
 from src.config import get_accounts_email_notificator
 from src.notifications import EmailSenderInterface
 from src.security.permissions import AnyAuthenticatedUser, AdminOnly
-from src.database import get_sqlite_db as get_db
+from src.database import get_postgresql_db as get_db
 from src.models import (
     CartItemModel,
     CartModel,

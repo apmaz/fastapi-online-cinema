@@ -39,7 +39,7 @@ from src.schemas import (
     GroupListResponseSchema,
 )
 
-from src.database import get_sqlite_db as get_db
+from src.database import get_postgresql_db as get_db
 from src.config import (
     get_settings,
     get_jwt_auth_manager,
