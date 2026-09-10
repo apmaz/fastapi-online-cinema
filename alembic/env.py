@@ -45,7 +45,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    connectable = sync_sqlite_engine
+    connectable = sync_postgresql_engine
 
     with connectable.connect() as connection:
         context.configure(
@@ -66,7 +66,7 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    connectable = sync_sqlite_engine
+    connectable = sync_postgresql_engine
 
     with connectable.connect() as connection:
         context.configure(
