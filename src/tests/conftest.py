@@ -12,6 +12,7 @@ from src.config.dependencies import (
 from src.database.session_sqlite import (
     get_sqlite_db_contextmanager,
     reset_sqlite_database,
+    get_sqlite_db,
 )
 from src.models import UserGroupModel, UserGroupEnum
 
@@ -21,6 +22,9 @@ from src.security.token_manager import JWTAuthManager
 from src.tests.doubles.fakes.storage import FakeS3Storage
 from src.tests.doubles.stubs.emails import StubEmailSender
 from src.tests.factories.test_factories import create_movies_for_test_in_db
+from src.config.dependencies import get_db
+
+
 
 
 def pytest_configure(config):
@@ -84,6 +88,7 @@ async def client(email_sender_stub, s3_storage_fake):
     """
     app.dependency_overrides[get_accounts_email_notificator] = lambda: email_sender_stub
     app.dependency_overrides[get_s3_storage_client] = lambda: s3_storage_fake
+    app.dependency_overrides[get_db] = get_sqlite_db
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
