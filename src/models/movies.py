@@ -9,9 +9,9 @@ from sqlalchemy import (
     Integer,
     UUID,
     Float,
-    Text,
     ForeignKey,
     Numeric,
+    String,
 )
 
 from src.models.reactions import MovieReactionModel
@@ -57,7 +57,7 @@ class MovieModel(Base):
     votes: Mapped[int] = mapped_column(Integer, nullable=False)
     meta_score: Mapped[float | None] = mapped_column(Float)
     gross: Mapped[float | None] = mapped_column(Float)
-    description: Mapped[str] = mapped_column(Text(250), nullable=False)
+    description: Mapped[str] = mapped_column(String(250), nullable=False)
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
 
     certification_id: Mapped[int] = mapped_column(

@@ -3,12 +3,12 @@ from typing import List
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import (
-    Text,
     ForeignKey,
     UniqueConstraint,
     Enum,
     DateTime,
     func,
+    String,
 )
 
 from src.models import Base, UserModel
@@ -32,7 +32,7 @@ class CommentModel(Base):
     movie_id: Mapped[int] = mapped_column(
         ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
     )
-    content: Mapped[str] = mapped_column(Text(400), nullable=False)
+    content: Mapped[str] = mapped_column(String(400), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
