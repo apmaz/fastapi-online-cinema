@@ -1,13 +1,21 @@
-from src.database.session_sqlite import sync_sqlite_engine
-from src.database.seeds.seed import seed_user_groups
+import asyncio
+
+from src.database.session_sqlite import (
+    AsyncSQLiteSessionLocal
+)
+from src.database.seeds.seed import (
+    seed_user_groups,
+    seed_users,
+    seed_movies
+)
 
 
-def run_seed():
-    print("Starting seeding user groups.")
-
-    with sync_sqlite_engine.connect() as connection:
-        seed_user_groups(connection)
+async def run_seed():
+    async with AsyncSQLiteSessionLocal as db_session:
+        await seed_user_groups(db_session)
+        await seed_users(db_session)
+        await seed_movies(db_session)
 
 
 if __name__ == "__main__":
-    run_seed()
+    asyncio.run(run_seed())
