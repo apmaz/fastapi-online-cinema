@@ -34,13 +34,13 @@ class BaseAppSettings(BaseSettings):
     ORDER_PAYMENT_EXPIRED_TEMPLATE_NAME: str = "order_payment_expired.html"
     ORDER_PAYMENT_REFUND_TEMPLATE_NAME: str = "order_payment_refund.html"
 
-    MAILHOG_API_PORT: int = os.getenv("MAILHOG_API_PORT", 8025)
+    MAILHOG_API_PORT: int = int(os.getenv("MAILHOG_API_PORT", 8025))
 
     S3_STORAGE_HOST: str = os.getenv("MINIO_HOST", "minio-cinema")
-    S3_STORAGE_PORT: int = os.getenv("MINIO_PORT", 9000)
-    S3_STORAGE_ACCESS_KEY: str = os.getenv("MINIO_ROOT_USER", "minioadmin")
-    S3_STORAGE_SECRET_KEY: str = os.getenv("MINIO_ROOT_PASSWORD", "some_password")
-    S3_BUCKET_NAME: str = os.getenv("MINIO_STORAGE", "cinema-storage-tes")
+    S3_STORAGE_PORT: int = int(os.getenv("MINIO_PORT", 9000))
+    S3_STORAGE_ACCESS_KEY: str = os.getenv("MINIO_ROOT_USER", "admin")
+    S3_STORAGE_SECRET_KEY: str = os.getenv("MINIO_ROOT_PASSWORD", "password")
+    S3_BUCKET_NAME: str = os.getenv("MINIO_STORAGE", "cinema-storage-test")
 
     @property
     def S3_STORAGE_ENDPOINT(self) -> str:
@@ -53,42 +53,29 @@ class BaseAppSettings(BaseSettings):
         "STRIPE_WEBHOOK_SECRET", "test_webhook_secret"
     )
 
-
-class Settings(BaseAppSettings):
-    POSTGRES_USER: str = os.getenv("POSTGRES_USER", "test_user")
-    POSTGRES_PASSWORD: str = os.getenv("POSTGRES_PASSWORD", "test_password")
+    POSTGRES_USER: str = os.getenv("POSTGRES_USER", "user")
+    POSTGRES_PASSWORD: str = os.getenv("POSTGRES_PASSWORD", "password")
     POSTGRES_HOST: str = os.getenv("POSTGRES_HOST", "localhost")
     POSTGRES_DB_PORT: int = int(os.getenv("POSTGRES_DB_PORT", 5432))
     POSTGRES_DB: str = os.getenv("POSTGRES_DB", "cinema_db")
 
-    CELERY_BROKER_URL: str = os.environ.get(
+    CELERY_BROKER_URL: str = os.getenv(
         "CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"
     )
-    CELERY_RESULT_BACKEND: str = os.environ.get(
-        "CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/0"
+    CELERY_RESULT_BACKEND: str = os.getenv(
+        "CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/1"
     )
 
-    SECRET_KEY_ACCESS: str = os.getenv("SECRET_KEY_ACCESS", os.urandom(32))
-    SECRET_KEY_REFRESH: str = os.getenv("SECRET_KEY_REFRESH", os.urandom(32))
+    SECRET_KEY_ACCESS: str = str(os.getenv("SECRET_KEY_ACCESS", os.urandom(32)))
+    SECRET_KEY_REFRESH: str = str(os.getenv("SECRET_KEY_REFRESH", os.urandom(32)))
     JWT_SIGNING_ALGORITHM: str = os.getenv("JWT_SIGNING_ALGORITHM", "HS256")
-
-
-class TestingSettings(BaseAppSettings):
-    pass
 
 
 def get_settings() -> BaseAppSettings:
     """
-    Retrieve the application settings based on the current environment.
-
-    This function reads the 'ENVIRONMENT' environment variable (defaulting to 'developing' if not set)
-    and returns a corresponding settings instance. If the environment is 'testing', it returns an instance
-    of TestingSettings; otherwise, it returns an instance of Settings.
+    Return application settings.
 
     Returns:
-        BaseAppSettings: The settings instance appropriate for the current environment.
+        BaseAppSettings: Application settings instance.
     """
-    environment = os.getenv("ENVIRONMENT", "developing")
-    if environment == "testing":
-        return TestingSettings()
-    return Settings()
+    return BaseAppSettings()
