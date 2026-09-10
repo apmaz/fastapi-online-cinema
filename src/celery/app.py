@@ -18,6 +18,6 @@ import src.celery.tasks
 celery.conf.beat_schedule = {
     "delete_expired_activation_token": {
         "task": "src.celery.tasks.delete_expired_activation_token",
-        "schedule": 10.0,
+        "schedule": settings.INTERVAL_DELETE_EXPIRED_ACTIVATION_TOKEN,
     }
 }

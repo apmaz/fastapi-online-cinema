@@ -65,6 +65,7 @@ class BaseAppSettings(BaseSettings):
     CELERY_RESULT_BACKEND: str = os.getenv(
         "CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/1"
     )
+    INTERVAL_DELETE_EXPIRED_ACTIVATION_TOKEN: int = int(os.getenv("INTERVAL_DELETE_EXPIRED_ACTIVATION_TOKEN", 60))
 
     SECRET_KEY_ACCESS: str = str(os.getenv("SECRET_KEY_ACCESS", os.urandom(32)))
     SECRET_KEY_REFRESH: str = str(os.getenv("SECRET_KEY_REFRESH", os.urandom(32)))
