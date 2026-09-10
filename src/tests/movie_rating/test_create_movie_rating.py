@@ -354,9 +354,8 @@ async def test_create_movie_rating_returns_500_commit_error(
     assert (
         response.status_code == 500
     ), "Expected status code 500 for database commit error."
-    assert (
-        response.json()["detail"] == "An error occurred during rating creating.",
-    ), "Unexpected error message for database commit error."
+    assert response.json()["detail"] == "An error occurred during rating creating.", \
+        "Unexpected error message for database commit error."
 
     stmt = select(RatingMovieModel).where(
         RatingMovieModel.user_id == user_id,

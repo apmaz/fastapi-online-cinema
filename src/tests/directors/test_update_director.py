@@ -315,9 +315,7 @@ async def test_update_director_returns_409_received_name_already_exist(
     updated_director = result.scalar_one_or_none()
 
     assert updated_director is not None, "Director should exist."
-    assert (
-        updated_director.name == "Mikal Jsons",
-    ), "Updated director name should be Mikal Jsons."
+    assert updated_director.name == "Mikal Jsons", "Updated director name should be Mikal Jsons."
 
 
 @pytest.mark.asyncio
@@ -366,6 +364,5 @@ async def test_update_director_returns_500_commit_error(
     assert (
         response.status_code == 500
     ), "Expected status code 500 for database commit error."
-    assert (
-        response.json()["detail"] == "An error occurred during director creation.",
-    ), "Unexpected error message for database commit error."
+    assert response.json()["detail"] == "An error occurred during director updating.", \
+        "Unexpected error message for database commit error."

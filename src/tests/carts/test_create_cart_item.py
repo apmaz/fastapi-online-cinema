@@ -335,10 +335,8 @@ async def test_create_cart_item_returns_500_when_user_cart_already_exists_commit
     assert (
         response.status_code == 500
     ), "Expected status code 500 for database commit error."
-    assert (
-        response.json()["detail"] == "An error occurred during user's cart item creating.",
-    ), "Unexpected error message for database commit error."
-
+    assert response.json()["detail"] == "An error occurred during user's cart item creating.", \
+        "Unexpected error message for database commit error."
     stmt_cart = select(CartItemModel).where(
         CartItemModel.movie_id == movie_id, CartItemModel.cart_id == cart.id)
     result = await db_session.execute(stmt_cart)
@@ -402,11 +400,9 @@ async def test_create_cart_item_returns_200_success(
 
     assert response_data["cart_id"] == cart.id, "Cart ID should match"
     assert response_data["movie_id"] == movie_id, "Movie ID should match"
-    assert (
-            datetime.datetime.fromisoformat(
-                response_data["added_at"].replace("Z", "+00:00")
-            ) == cart_item_record.added_at, "Added at field should match"
-    )
+    assert datetime.datetime.fromisoformat(
+        response_data["added_at"].replace("Z", "+00:00")
+    ) == cart_item_record.added_at, "Added at field should match"
     assert cart_item_record.cart_id == cart.id, "Cart ID should match"
     assert cart_item_record.movie_id == movie_id, "Movie ID should match"
 

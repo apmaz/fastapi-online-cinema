@@ -299,7 +299,7 @@ async def test_update_star_returns_409_received_name_already_exist(
     updated_star = result.scalar_one_or_none()
 
     assert updated_star is not None, "Star should exist."
-    assert (updated_star.name == "Bread Pit",), "Updated star name should be Bread Pit."
+    assert updated_star.name == "Bread Pit", "Updated star name should be Bread Pit."
 
 
 @pytest.mark.asyncio
@@ -345,9 +345,7 @@ async def test_update_star_returns_500_commit_error(
     assert (
         star_after.name == star_before.name
     ), "Star name after and before update should be the same."
-    assert (
-        response.status_code == 500
-    ), "Expected status code 500 for database commit error."
-    assert (
-        response.json()["detail"] == "An error occurred during star updating.",
-    ), "Unexpected error message for database commit error."
+    assert response.status_code == 500, \
+        "Expected status code 500 for database commit error."
+    assert response.json()["detail"] == "An error occurred during star updating.", \
+        "Unexpected error message for database commit error."

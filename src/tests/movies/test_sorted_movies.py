@@ -251,8 +251,5 @@ async def test_get_movies_list_returns_400_invalid_sorted_by_value(
     ), f"Expected status code 400, but got {response.status_code}"
 
     response_data = response.json()
-    assert (
-        response_data["detail"]
-        == "Invalid 'sort_by' value. Please enter one of correct value (price, year, votes).",
-        "Unexpected error message for invalid sort_by value.",
-    )
+    assert response_data["detail"] == "Invalid 'sort_by' value. Please enter one of correct value (price, year, votes).", \
+        "Unexpected error message for invalid sort_by value."

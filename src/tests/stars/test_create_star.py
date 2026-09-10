@@ -291,12 +291,10 @@ async def test_create_star_returns_500_commit_error(
     star_record = result.scalar_one_or_none()
 
     assert star_record is None, "Star record was not created in the database."
-    assert (
-        response.status_code == 500
-    ), "Expected status code 500 for database commit error."
-    assert (
-        response.json()["detail"] == "An error occurred during star creation.",
-    ), "Unexpected error message for database commit error."
+    assert response.status_code == 500, \
+        "Expected status code 500 for database commit error."
+    assert response.json()["detail"] == "An error occurred during star creation.", \
+        "Unexpected error message for database commit error."
 
 
 @pytest.mark.asyncio

@@ -331,12 +331,8 @@ async def test_refund_payment_returns_404_when_payment_order_not_found(
         headers={"Authorization": f"Bearer {access_token}"},
     )
 
-    assert (
-        response.status_code == 404, "User should receive 404."
-    ), "Authenticated user should receive 404 Not Found."
-    assert (
-            response.json()["detail"] == "Order not found"
-    ), f"Unexpected error message: {response.json()['detail']}"
+    assert response.status_code == 404, "User should receive 404."
+    assert response.json()["detail"] == "Order not found", f"Unexpected error message: {response.json()['detail']}"
 
 
 @pytest.mark.asyncio

@@ -427,10 +427,8 @@ async def test_create_order_returns_200_success(
 
     assert order_record is not None, "Order should exist in the database."
     assert response_data["user_id"] == order_record.user_id, "User id should match"
-    assert(
-        datetime.datetime.fromisoformat(response_data["created_at"].replace("Z", "+00:00"))
-        == order_record.created_at, "Created_at field should match."
-    )
+    assert datetime.datetime.fromisoformat(response_data["created_at"].replace("Z", "+00:00")) == order_record.created_at, \
+        "Created_at field should match."
     assert response_data["status"] == order_record.status, "Order status should match"
     assert Decimal(response_data["total_amount"]) == Decimal(order_record.total_amount), "Total amount should be the same."
     assert len(response_data["order_items"]) == len(order_record.order_items), "Length order items should be the same."

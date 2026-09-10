@@ -317,7 +317,7 @@ async def test_update_genre_returns_409_received_name_already_exist(
     updated_genre = result.scalar_one_or_none()
 
     assert updated_genre is not None, "Genre should exist."
-    assert (updated_genre.name == "Action",), "Updated gener name should be Action."
+    assert updated_genre.name == "Action", "Updated gener name should be Action."
 
 
 @pytest.mark.asyncio
@@ -366,6 +366,5 @@ async def test_update_genre_returns_500_commit_error(
     assert (
         response.status_code == 500
     ), "Expected status code 500 for database commit error."
-    assert (
-        response.json()["detail"] == "An error occurred during genre updating.",
-    ), "Unexpected error message for database commit error."
+    assert response.json()["detail"] == "An error occurred during genre updating.", \
+        "Unexpected error message for database commit error."
