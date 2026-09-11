@@ -8,9 +8,19 @@ from src.database.session_sqlite import sync_sqlite_engine
 from src.database.session_postgresql import sync_postgresql_engine
 from src.models.base import Base
 from src.models.accounts import *
-from src.models.movies import *
 from src.models.carts import *
+from src.models.comments import *
+from src.models.directors import *
+from src.models.enums import *
+from src.models.favorites import *
+from src.models.genres import *
+from src.models.movies import *
 from src.models.orders import *
+from src.models.payments import *
+from src.models.profiles import *
+from src.models.rating import *
+from src.models.reactions import *
+from src.models.stars import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
