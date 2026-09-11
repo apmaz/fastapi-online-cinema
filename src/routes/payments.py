@@ -38,7 +38,7 @@ settings = get_settings()
 
 router = APIRouter()
 stripe.api_key = settings.STRIPE_SECRET_KEY
-stripe_templates = Jinja2Templates(directory= f"{settings.BASE_DIR}/notifications/templates/stripe/")
+stripe_templates = Jinja2Templates(directory=f"{settings.BASE_DIR}/notifications/templates/stripe/")
 
 
 @router.post(

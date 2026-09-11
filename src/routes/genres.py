@@ -117,7 +117,7 @@ async def create_genre(
     if db_genre:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Genre with the received name already exists.",
+            detail="Genre with the received name already exists.",
         )
 
     try:
@@ -519,7 +519,7 @@ async def delete_genre_by_id(
     if not db_genre:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Genre with the given ID was not found.",
+            detail="Genre with the given ID was not found.",
         )
 
     await db.delete(db_genre)

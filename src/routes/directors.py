@@ -122,7 +122,7 @@ async def create_director(
     if director:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Director with the received name already exists.",
+            detail="Director with the received name already exists.",
         )
 
     try:
@@ -238,7 +238,7 @@ async def update_director(
     if not director:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Director with the received ID not found.",
+            detail="Director with the received ID not found.",
         )
 
     stmt = select(DirectorModel).where(DirectorModel.name == director_data.name)
@@ -248,7 +248,7 @@ async def update_director(
     if db_director and db_director.id != director_id:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Director with the received name already exists.",
+            detail="Director with the received name already exists.",
         )
 
     try:
@@ -524,7 +524,7 @@ async def delete_director_by_id(
     if not director:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Director with the given ID was not found.",
+            detail="Director with the given ID was not found.",
         )
 
     await db.delete(director)

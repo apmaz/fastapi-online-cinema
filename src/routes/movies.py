@@ -85,8 +85,8 @@ oauth2_scheme = HTTPBearer()
             "content": {
                 "application/json": {
                     "example": {
-                        "detail": "A movie with the name The movei and release year "
-                        f"2017 already exists."
+                        "detail": "A movie with the name The movie and release year "
+                        "2017 already exists."
                     }
                 }
             },
@@ -212,7 +212,7 @@ async def create_movie(
 
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(status_code=400, detail=f"Invalid input data.")
+        raise HTTPException(status_code=400, detail="Invalid input data.")
 
 
 @router.patch(

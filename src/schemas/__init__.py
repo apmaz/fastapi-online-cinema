@@ -68,7 +68,7 @@ from src.schemas.favorites import (
     FavoriteListResponseSchema,
 )
 from src.schemas.ratings import (
-RatingCreateRequestSchema,
+    RatingCreateRequestSchema,
     RatingCreateResponseSchema,
     RatingUpdateRequestSchema,
     RatingUpdateResponseSchema,

@@ -9,8 +9,6 @@ from src.models import Base, UserModel
 from src.models.enums import GenderEnum
 
 
-
-
 class UserProfileModel(Base):
     __tablename__ = "user_profiles"
 

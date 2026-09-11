@@ -742,7 +742,7 @@ async def change_password(
             detail="An error occurred while changing the password.",
         ) from e
 
-    return MessageResponseSchema(message=f"Password changed successfully.")
+    return MessageResponseSchema(message="Password changed successfully.")
 
 
 @router.post(
@@ -1111,7 +1111,7 @@ async def update_user_group(
             detail="An error occurred while changing the user's group.",
         )
 
-    return MessageResponseSchema(message=f"User group changed successfully.")
+    return MessageResponseSchema(message="User group changed successfully.")
 
 
 @router.patch(
@@ -1223,4 +1223,4 @@ async def manually_activate_user(
             detail="An error occurred while activating the user.",
         )
 
-    return MessageResponseSchema(message=f"User activated successfully.")
+    return MessageResponseSchema(message="User activated successfully.")

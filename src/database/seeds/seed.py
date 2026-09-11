@@ -60,6 +60,7 @@ async def seed_users(db_session: AsyncSession) -> None:
     else:
         print("Users already exists in the database.")
 
+
 async def seed_movies(db_session: AsyncSession) -> None:
     count_movies_stmt = select(func.count(MovieModel.id))
     result = await db_session.execute(count_movies_stmt)
