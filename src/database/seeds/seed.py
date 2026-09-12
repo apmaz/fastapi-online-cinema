@@ -48,8 +48,8 @@ async def seed_users(db_session: AsyncSession) -> None:
 
         for group in user_groups:
             new_user = UserModel.create(
-                email=f"test_{group.name.value}_user@example.com",
-                raw_password="StrongPassword123!",
+                email=f"test_{group.name.value}@example.com",
+                raw_password="Password123!",
                 group_id=group.id,
             )
             new_user.is_active = True
